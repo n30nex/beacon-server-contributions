@@ -1,7 +1,7 @@
 name: Qualify exact Canadaverse sources
 on:
   push:
-    branches: [codex/canadaverse-builds-20261126]
+    branches: [codex/canadaverse-builds-20261129-final]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,14 +13,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MeshCore-Beacon/beacon-server
-          ref: 5fb32926f71998e9080190b84dc75eca2dd09f6d
+          ref: 2e88323a9a56933e796f501505df4330f278a504
           persist-credentials: false
       - name: Build the upstream Dockerfile for the Pi
         shell: bash
         run: |
           set -euo pipefail
           rev=$(git rev-parse HEAD)
-          test "$rev" = 5fb32926f71998e9080190b84dc75eca2dd09f6d
+          test "$rev" = 2e88323a9a56933e796f501505df4330f278a504
           test -z "$(git status --porcelain)"
           out="$RUNNER_TEMP/exact-server"; mkdir "$out"
           tag="beacon-exact-preview:$rev"
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MeshCore-Beacon/beacon-web
-          ref: 2fcac7cc27069d9c390167d96082a5d52cdd87de
+          ref: b598675f1db0f77eb784e162f42e40c3235ed79a
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -68,7 +68,7 @@ jobs:
           VITE_WS_URL: wss://canadaverse.org/beacon-dev/ws
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = 2fcac7cc27069d9c390167d96082a5d52cdd87de
+          test "$(git rev-parse HEAD)" = b598675f1db0f77eb784e162f42e40c3235ed79a
           test -z "$(git status --porcelain)"
           npm run build -- --base=/beacon-dev/
           node .build/compress-assets.mjs dist/assets
@@ -97,7 +97,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MeshCore-Beacon/beacon-flutter-app
-          ref: b506a9d53115a224987a7e9a9d4dcb93084bfac3
+          ref: 48d234bfc842cea742da103404e73de8c47ab9cb
           persist-credentials: false
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
         with:
@@ -116,7 +116,7 @@ jobs:
       - name: Record the mobile source and APK
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = b506a9d53115a224987a7e9a9d4dcb93084bfac3
+          test "$(git rev-parse HEAD)" = 48d234bfc842cea742da103404e73de8c47ab9cb
           test -z "$(git status --porcelain --untracked-files=no)"
           out="$RUNNER_TEMP/exact-android"; mkdir "$out"
           cp build/app/outputs/flutter-apk/app-debug.apk "$out/"
