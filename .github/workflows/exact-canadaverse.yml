@@ -1,7 +1,7 @@
 name: Qualify exact Canadaverse sources
 on:
   push:
-    branches: [codex/canadaverse-builds-20261129-release]
+    branches: [codex/canadaverse-builds-20261129-merge]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,14 +13,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MeshCore-Beacon/beacon-server
-          ref: 455532288d8701ef3d4705f7d03738fe12484353
+          ref: 0c1d7b7d0d844da16c16418720e29b273116ff8c
           persist-credentials: false
       - name: Build the upstream Dockerfile for the Pi
         shell: bash
         run: |
           set -euo pipefail
           rev=$(git rev-parse HEAD)
-          test "$rev" = 455532288d8701ef3d4705f7d03738fe12484353
+          test "$rev" = 0c1d7b7d0d844da16c16418720e29b273116ff8c
           test -z "$(git status --porcelain)"
           out="$RUNNER_TEMP/exact-server"; mkdir "$out"
           tag="beacon-exact-preview:$rev"
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MeshCore-Beacon/beacon-web
-          ref: e681a8b8c6c5d3e24c6be52370701745cb199a50
+          ref: 02b285cb316cfc7e75b34bc89091454b802108bb
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -68,7 +68,7 @@ jobs:
           VITE_WS_URL: wss://canadaverse.org/beacon-dev/ws
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = e681a8b8c6c5d3e24c6be52370701745cb199a50
+          test "$(git rev-parse HEAD)" = 02b285cb316cfc7e75b34bc89091454b802108bb
           test -z "$(git status --porcelain)"
           npm run build -- --base=/beacon-dev/
           node .build/compress-assets.mjs dist/assets
