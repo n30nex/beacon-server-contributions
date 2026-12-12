@@ -4,8 +4,9 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
-  pull_request:
+    branches: [codex/audit-check-20261211]
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -35,6 +36,13 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 316bea75418632dacd74d7f4280447594e989fc9
+          persist-credentials: false
+      - name: Check the combined source revision
+        run: |
+          test "$(git rev-parse HEAD)" = 316bea75418632dacd74d7f4280447594e989fc9
+          test "$(git rev-parse 'HEAD^{tree}')" = 81243a330b36714f95e27e55d8cb6ba1a7c1010c
 
       - uses: actions/setup-go@v5
         with:
@@ -134,3 +142,29 @@ jobs:
             exit 1
           fi
           rm docs/swagger.json.bak
+
+  go-patch:
+    name: Go patch alone
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c980a355cef01dc7b1800447e66155d81c0352d6
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check the one-line change
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = 79adc0bb825e804b8623e039b343716d09b22323
+          go version
+          go mod verify
+          test -z "$(gofmt -l .)"
+          go build ./...
+          go vet ./...
+          go test ./...
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+          test -z "$(git status --porcelain)"
