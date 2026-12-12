@@ -1,7 +1,7 @@
 name: Qualify exact Canadaverse sources
 on:
   push:
-    branches: [codex/canadaverse-builds-20261130]
+    branches: [codex/canadaverse-builds-20261211]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,19 +13,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MeshCore-Beacon/beacon-server
-          ref: d67ab0c7a9d9b8e7c41375a41cc0a4fd0cbc23af
+          ref: 4d2705943bfbbd5c61f5617f9bc85d168e4e169c
           persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.12'
+          cache: true
       - name: Build the upstream Dockerfile for the Pi
         shell: bash
         run: |
           set -euo pipefail
           rev=$(git rev-parse HEAD)
-          test "$rev" = d67ab0c7a9d9b8e7c41375a41cc0a4fd0cbc23af
+          test "$rev" = 4d2705943bfbbd5c61f5617f9bc85d168e4e169c
           test -z "$(git status --porcelain)"
           out="$RUNNER_TEMP/exact-server"; mkdir "$out"
           tag="beacon-exact-preview:$rev"
-          docker build --pull --platform linux/arm64 -t "$tag" --label "org.opencontainers.image.revision=$rev" --label "org.opencontainers.image.source=https://github.com/MeshCore-Beacon/beacon-server" -f .build/Dockerfile .
+          sed 's|^FROM golang:1.26-alpine AS builder$|FROM golang:1.26.12-alpine AS builder|' .build/Dockerfile > "$RUNNER_TEMP/Dockerfile"
+          grep -Fx 'FROM golang:1.26.12-alpine AS builder' "$RUNNER_TEMP/Dockerfile"
+          docker build --pull --platform linux/arm64 -t "$tag" --label "org.opencontainers.image.revision=$rev" --label "org.opencontainers.image.source=https://github.com/MeshCore-Beacon/beacon-server" -f "$RUNNER_TEMP/Dockerfile" .
           id=$(docker create "$tag"); docker cp "$id:/app/beacon" "$RUNNER_TEMP/beacon"; docker rm "$id"
+          go version "$RUNNER_TEMP/beacon" | tee "$out/go-version.txt"
+          grep -Fq 'go1.26.12' "$out/go-version.txt"
           docker save "$tag" | gzip -1 > "$out/server-image.tar.gz"
           git archive --format=tar HEAD -o "$out/server-source.tar"
           ARCHIVE_DIR="$out" IMAGE_TAG="$tag" python3 - <<'PY'
@@ -36,10 +44,27 @@ jobs:
           def run(*args):return subprocess.check_output(args,text=True).strip()
           i=json.loads(run('docker','image','inspect',os.environ['IMAGE_TAG']))[0]
           assert i['Architecture']=='arm64' and i['Os']=='linux'
-          s={'revision':run('git','rev-parse','HEAD'),'tree':run('git','rev-parse','HEAD^{tree}'),'image_id':i['Id'],'image_tag':os.environ['IMAGE_TAG'],'arch':i['Architecture'],'binary_sha256':sha(pathlib.Path(os.environ['RUNNER_TEMP'])/'beacon'),'archives':{f.name:sha(f) for f in p.iterdir()}}
+          s={'revision':run('git','rev-parse','HEAD'),'tree':run('git','rev-parse','HEAD^{tree}'),'image_id':i['Id'],'image_tag':os.environ['IMAGE_TAG'],'arch':i['Architecture'],'binary_sha256':sha(pathlib.Path(os.environ['RUNNER_TEMP'])/'beacon'),'archives':{f.name:sha(f) for f in p.iterdir() if f.name != 'go-version.txt'}}
           assert s['revision']==i['Config']['Labels']['org.opencontainers.image.revision']
           (p/'artifact.json').write_text(json.dumps(s,indent=2)+'\n')
           PY
+      - name: Test the exact server and check the ARM64 executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          go version
+          go test ./...
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./... | tee "$RUNNER_TEMP/exact-server/source-scan.txt"
+          govulncheck -mode=binary "$RUNNER_TEMP/beacon" | tee "$RUNNER_TEMP/exact-server/binary-scan.txt"
+          test -z "$(git status --porcelain)"
+      - name: Check the upstream Swagger contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/swaggo/swag/cmd/swag@latest
+          swag init -g cmd/beacon/main.go -o "$RUNNER_TEMP/swagger" --parseInternal --parseDependency
+          diff -q docs/swagger.json "$RUNNER_TEMP/swagger/swagger.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: upstream-server-arm64
@@ -53,7 +78,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MeshCore-Beacon/beacon-web
-          ref: bd566d777afbf68d415bf6b2fd8497a542de45c2
+          ref: 812b71a975f30db488940d3a92ec2c84258dbddc
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -68,7 +93,7 @@ jobs:
           VITE_WS_URL: wss://canadaverse.org/beacon-dev/ws
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = bd566d777afbf68d415bf6b2fd8497a542de45c2
+          test "$(git rev-parse HEAD)" = 812b71a975f30db488940d3a92ec2c84258dbddc
           test -z "$(git status --porcelain)"
           npm run build -- --base=/beacon-dev/
           node .build/compress-assets.mjs dist/assets
@@ -81,7 +106,7 @@ jobs:
           def sha(f):
               with f.open('rb') as h:return hashlib.file_digest(h,'sha256').hexdigest()
           def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
-          m={'revision':git('rev-parse','HEAD'),'tree':git('rev-parse','HEAD^{tree}'),'version':json.loads(pathlib.Path('package.json').read_text())['version'],'base':'/beacon-dev/','environment':{k:os.environ[k] for k in ['VITE_API_BASE','VITE_WS_URL']},'assets':{f.relative_to(dist).as_posix():sha(f) for f in dist.rglob('*') if f.is_file()},'archives':{f.name:sha(f) for f in p.iterdir()}}
+          m={'revision':git('rev-parse','HEAD'),'tree':git('rev-parse','HEAD^{tree}'),'version':json.loads(pathlib.Path('package.json').read_text())['version'],'base':'/beacon-dev/','environment':{k:os.environ[k] for k in ['VITE_API_BASE','VITE_WS_URL']},'assets':{f.relative_to(dist).as_posix():sha(f) for f in dist.rglob('*') if f.is_file()},'archives':{f.name:sha(f) for f in p.iterdir() if f.name != 'go-version.txt'}}
           (p/'artifact.json').write_text(json.dumps(m,indent=2)+'\n')
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -97,7 +122,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MeshCore-Beacon/beacon-flutter-app
-          ref: 9dcf7d4eee9fc316cd966670eab42a4cbb52d6bb
+          ref: ee1072bd70f0aeb28b847555ee9e37622d3340f7
           persist-credentials: false
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
         with:
@@ -116,7 +141,7 @@ jobs:
       - name: Record the mobile source and APK
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = 9dcf7d4eee9fc316cd966670eab42a4cbb52d6bb
+          test "$(git rev-parse HEAD)" = ee1072bd70f0aeb28b847555ee9e37622d3340f7
           test -z "$(git status --porcelain --untracked-files=no)"
           out="$RUNNER_TEMP/exact-android"; mkdir "$out"
           cp build/app/outputs/flutter-apk/app-debug.apk "$out/"
