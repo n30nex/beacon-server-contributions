@@ -1,0 +1,97 @@
+name: Verify Beacon fifth pass
+on:
+  push:
+    branches: [codex/beacon-fifth-checks-20261216]
+permissions:
+  contents: read
+jobs:
+  hearing-limit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: 7629873884f2fdfb631c41e50e56bf51703cabb6
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 7629873884f2fdfb631c41e50e56bf51703cabb6
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Hub race tests
+        run: go test -race ./internal/hub
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
+
+
+  live-budget:
+    name: live-budget
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: n30nex/beacon-flutter-app
+          ref: 9bf946746d21dd620d75bb04830fc800d3b68109
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 9bf946746d21dd620d75bb04830fc800d3b68109
+
+      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+          cache: true
+
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze
+      - run: flutter test
+
+
+  share-encoding:
+    name: share-encoding
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: n30nex/beacon-flutter-app
+          ref: e3e8ee327a10060a508c3c2da5e081045f34e847
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = e3e8ee327a10060a508c3c2da5e081045f34e847
+
+      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+          cache: true
+
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze
+      - run: flutter test
