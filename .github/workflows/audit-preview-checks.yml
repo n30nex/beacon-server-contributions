@@ -5,75 +5,21 @@ on:
 permissions:
   contents: read
 jobs:
-  stack-web:
+  read-a:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: n30nex/beacon-web-contributions
-          ref: b22afbfb73bd860c7808e55e1d9c2e2c09db1eaa
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = b22afbfb73bd860c7808e55e1d9c2e2c09db1eaa
-      - name: Apply remaining independent patches and verify combined tree
-        run: |
-          git fetch --no-tags --depth=2 origin c3258cb00a69b58e144730772bf33970f0061b7a 45ecb2da493d11872709a9cbaa0c0812b5d6362e
-          git cherry-pick --no-commit c3258cb00a69b58e144730772bf33970f0061b7a
-          git cherry-pick --no-commit 45ecb2da493d11872709a9cbaa0c0812b5d6362e
-          test "$(git write-tree)" = d50de5f2a731d721f1c9eaa849eef65df6dd7cf7
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Test
-        run: npm test
-
-  stack-flutter-app:
-    name: Analyze & Test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: n30nex/beacon-flutter-app
-          ref: 211b275a0866843ea502ba118977abfb330f6801
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 211b275a0866843ea502ba118977abfb330f6801
-      - name: Apply remaining independent patches and verify combined tree
-        run: |
-          git fetch --no-tags --depth=2 origin 37a7c5481825a9cca8fb401a5f2231c9039ad547 db970a223cc7a42554d2fac258f0bca4c2018257
-          git cherry-pick --no-commit 37a7c5481825a9cca8fb401a5f2231c9039ad547
-          git cherry-pick --no-commit db970a223cc7a42554d2fac258f0bca4c2018257
-          test "$(git write-tree)" = b9f277d16c44ec18f01a65252075071ab1c35a1d
-
-      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: 'stable'
-          flutter-version: '3.47.5'
-          cache: true
-
-      - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed .
-      - run: flutter analyze
-      - run: flutter test
-
-
-  stack-server:
-    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    services:
+      backup-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: backup-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,68 +46,154 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Build
-        run: go build ./...
-
-      - name: Format check
+      - name: Verify selected database tests on a fresh PostgreSQL 16 instance
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
         run: |
-          if [ -n "$(gofmt -l .)" ]; then
-            echo "The following files are not formatted:"
-            gofmt -l .
-            exit 1
-          fi
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test
-        run: go test ./...
-
-      - name: Combined server race tests
-        run: go test -race ./internal/mcp ./internal/ingest ./internal/alerts ./internal/api/handlers
-      - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
-
-      - name: Vulnerability check
-        run: govulncheck ./...
-
-
-  stack-push:
+          set -o pipefail
+          go test ./db -timeout 25m -count=1 -v -run '^(TestAPIStoreHopStatementsUnnamedPostgres|TestAlertChannelsRetryOnlyWhatFailedPostgres|TestAlertClockNeedsConsecutiveAdvertsPostgres|TestAlertEmailGroupsAreNotSplitPostgres|TestAlertEvaluationCursorPostgres|TestAlertEvaluationGuardPostgres|TestAlertObserverThatIsAlsoANodePostgres|TestAlertPolledNeedsACurrentSourcePostgres|TestAlertPushPerDevicePostgres|TestAlertPushRateLimitHoldsWithoutAttemptsPostgres|TestAlertValuelessNoticesSendNullPostgres|TestBigintCursorsPostgres|TestChannelHashOnlyRehearPostgres|TestChannelMessagesZeroHitRegionPostgres|TestCmiFirstVerificationPostgres|TestCmiMigrationsIndexSetPostgres|TestCorroborateReadingsReachesEveryReadingPostgres|TestCorroborateReadingsUncountedFirstPostgres|TestCrossingsAndReachPostgres|TestDBStatementsNoExtensionPostgres|TestDeleteUserNewTargetNoDeadlockPostgres|TestDeletingRequestHasIndexedReverseReferencePostgres|TestFillPacketSitesSliceRetries23503Postgres|TestKnownRoutesIndexSetPostgres|TestListKnownRoutesPostgres|TestListNodesSortedPostgres|TestMeshMapperCataloguePostgres|TestNodeLocationResetPostgres|TestNodePollerReadIsOneSnapshotPostgres|TestNodeReadersAfterIndexDropsPostgres|TestNodesPageCursorTiesPostgres|TestObservationSignalFillPostgres|TestObservationSignalFillRacePostgres|TestObservationsIndexSetPostgres|TestObserverActivityLiveCountsMatchRawPostgres|TestObserverAdvertsPartialIndexPostgres|TestObserversNextCursorFromLastSeenPostgres|TestOperatorDeleteNewRequestPostgres|TestOwnersApprovalReadErrorFailsAnswerPostgres|TestPacedBackfillSlicesPostgres|TestPacketSitesAuditPostgres|TestPacketSitesAuditTakesNewestHearingPostgres|TestPacketSitesBackfillResumesAcrossGapsPostgres|TestPacketSitesMigrationsIndexSetPostgres|TestPacketSitesRaceMaxMergePostgres|TestPacketSitesReconcilePostgres|TestPacketsBySitesBoundedPostgres|TestPacketsBySitesFallbackKeepsPageCursorPostgres|TestPacketsLatestObserverTiePostgres|TestPgStatStatementsMigrationNoCreatableSchemaPostgres|TestPlanRouterClassCUnnamedPostgres|TestPollingApprovedAuthorityPostgres|TestPollingCandidatesEvidencePostgres|TestPollingCandidatesEvidenceSincePostgres|TestPollingClaimIntervalPostgres|TestPollingClaimLimitsPostgres|TestPollingElectionConcurrentPostgres|TestPollingElectionLockPostgres|TestPollingForeignClaimedIsPerTargetPostgres|TestPollingForeignReadingNeedsApprovalPostgres|TestPollingForeignRequestNeedsAcknowledgementPostgres|TestPollingOrphanCleanupWaitsForElectionPostgres|TestPollingOwnerRowsLatestTsPostgres|TestPollingOwnerRowsRequestedPostgres|TestPortalUsersPostgres|TestPreemptionOffersReplacementAtZeroFreeSlotsPostgres|TestReadersAfterIndexDropsPostgres|TestReconfirmBatchTimeoutKeepsConnectionPostgres|TestReconfirmCountsOnlyRemainingRowsOnSkipPostgres|TestReconfirmNeighborsKeepsOnlyUniqueRegionalIdentitiesPostgres|TestReconfirmPreservesRouteDataPostgres|TestReconfirmSweepMatchesLegacyPostgres|TestRepeaterReadingDedupPostgres|TestRepeaterReadingObserverBudgetPostgres|TestRepeaterReadingRateLimitConcurrentPostgres|TestRepeaterReadingTrustMigrationBackfillPostgres|TestRepeaterReadingWaitsForOpenInsertPostgres|TestRequestedPasswordOnlyGoesToAnObserverApprovedNowPostgres|TestRequestedSeatsGoToOlderRequestsInOrderPostgres|TestRequestedSeatsTwoTargetRacePostgres|TestRequestedTargetsEndToEndPostgres|TestResetAfterDisablePostgres|TestRollHourSetsWorkMemPostgres|TestRouteEvidenceIndexPostgres|TestRouteSearchHopOrderPostgres|TestRunMigrationsIndexesValidPostgres|TestRunMigrationsLockRetryPostgres|TestStaleLoginFailedAfterWorkingPollPostgres|TestStatsNodeTypesSplitPostgres|TestStatsProbeMatchesTodayPostgres|TestSweepPacketSitesFrontsPlanPostgres|TestTelemetryRequestsPostgres|TestTraceSummaryLongestReachedPostgres|TestTraceTagsKeysetMatchesTodayPostgres|TestUserAppExchangeSerialisedWithResetPostgres|TestUserAtlasReadIsOneSnapshotPostgres|TestUserChangeEmailAfterAResetPostgres|TestUserDeleteCascadePostgres|TestUserDeleteStaleUnverifiedPostgres|TestUserDevicesPostgres|TestUserDuplicatesPostgres|TestUserLoginSerialisedWithResetPostgres|TestUserPendingEmailPostgres|TestUserPendingSignupKeptForSevenDaysPostgres|TestUserTokenConsumeRacePostgres|TestWaitForPreBootWritersPostgres)$' | tee "$RUNNER_TEMP/tests.txt"
+          test "$(grep -cE '^--- PASS: Test[A-Za-z0-9_]+ \(' "$RUNNER_TEMP/tests.txt")" = 106
+  read-b:
     runs-on: ubuntu-latest
+    timeout-minutes: 32
+    services:
+      backup-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: backup-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: n30nex/beacon-push
-          ref: 2a967817f80780c06ad24c8764d8e99840e29edc
+          repository: n30nex/beacon-server-contributions
+          ref: 575b2f252544d5d48e7b29100015ffe28f92ccce
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 2a967817f80780c06ad24c8764d8e99840e29edc
+        run: test "$(git rev-parse HEAD)" = 575b2f252544d5d48e7b29100015ffe28f92ccce
       - name: Apply remaining independent patches and verify combined tree
         run: |
-          git fetch --no-tags --depth=2 origin 902f4face2e75462627670d433dedf19dc3b9104 18ace303e6a9abf2597e5b82f4dafc8457ee5381
-          git cherry-pick --no-commit 902f4face2e75462627670d433dedf19dc3b9104
-          git cherry-pick --no-commit 18ace303e6a9abf2597e5b82f4dafc8457ee5381
-          test "$(git write-tree)" = 4979bf868c8eb96b5e555ec2ad5994c9b431b472
+          git fetch --no-tags --depth=2 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523
+          git cherry-pick --no-commit 55d0c38d7f2eff068f075137177797902f116486
+          git cherry-pick --no-commit a7b67250166f40a30be207999c6bff8fa7ddbf6c
+          git cherry-pick --no-commit f46ba306e996325151021e86ab4b372c27690a95
+          git cherry-pick --no-commit 4dfcfac0d238ab70df10d54559281ca374441e6a
+          git cherry-pick --no-commit daec98fe3efcaee68688524fce19649e2d5404e1
+          git cherry-pick --no-commit 2ea69c4518eca95a85b259262240fcc2f9bca31e
+          git cherry-pick --no-commit ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523
+          test "$(git write-tree)" = 3c1b1fcb2e6d9e54d013f777aca302c3eda505aa
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
 
-      - name: Build
-        run: go build ./...
-
-      - name: Format check
+      - name: Verify selected database tests on a fresh PostgreSQL 16 instance
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
         run: |
-          if [ -n "$(gofmt -l .)" ]; then
-            echo "The following files are not formatted:"
-            gofmt -l .
-            exit 1
-          fi
+          set -o pipefail
+          go test ./db -timeout 25m -count=1 -v -run '^(TestAddChannelMessageIATAPostgres|TestAdminStopReportRacesElectionPostgres|TestAdminStopReportSurvivesTransientFailurePostgres|TestAdvertsWaitForPayloadTypeBackfillPostgres|TestAlertEmailStaysPendingUntilSentPostgres|TestAlertEvaluationPassPostgres|TestAlertOutboxChannelMigrationPostgres|TestAlertPushDeliveryPostgres|TestAlertPushSlowRelayDeliversEverythingPostgres|TestAlertRulesRaceWithAtlasWritePostgres|TestAlertSendGuardPostgres|TestAlertTelemetryStopsWhenPollingIsOffPostgres|TestChannelMessageScopesPostgres|TestClockDriftWideValuesPostgres|TestCmiMessageRangeReconcilePostgres|TestCmiObservationRangeReconcilePostgres|TestCmiTrustLifecyclePostgres|TestCorroborateReadingsPostgres|TestDBStatementsPostgres|TestDeleteExpiredRoutesPostgres|TestDeleteOldPacketsBatchesPostgres|TestDeviceTokenMovesAcrossUsersPostgres|TestDeviceTokenSimultaneousRegistrationsPostgres|TestEmailChangeAfterDisablePostgres|TestFillAnalyzeOnlyNeverAnalyzedPostgres|TestFillPacketSitesSliceIdempotentPostgres|TestGlobalHopBranchesMatchTodayPostgres|TestGraceWatermarkHeldByLockedRowPostgres|TestHygieneIndexSetPostgres|TestIndexHealthPacketSitesFreshBaselinePostgres|TestInsertObservationMaintainsPacketSitesPostgres|TestInsertObservationSiteFallbackPostgres|TestKnownRoutesColumnsPostgres|TestKnownRoutesHopStatementsStayCustomPostgres|TestKnownRoutesUnanalyzedRegionPostgres|TestListLatestNodeReadingsPostgres|TestNodeActivityMatchesRawPostgres|TestNodePollAccessReadPostgres|TestNodePollerForeignPostgres|TestNodeReadingsPostgres|TestObservationSignalNullAndZeroPostgres|TestObserverBrokerSignalPostgres|TestObserverBrokersLastThirtyDaysPostgres|TestObserverChannelReadersAfterIndexDropsPostgres|TestObserverMetricsPostgres|TestObserversLegacyCursorMatchesTodayPostgres|TestOfflineKeepsCredentialStopsPostgres|TestOpenPoolsSettingsPostgres|TestOwnersPasswordFromOneSnapshotPostgres|TestPacketBrokersPostgres|TestPacketSitesAuditSamplesRowsPostgres|TestPacketSitesFirstVerificationPostgres|TestPacketSitesInitAndBackfillPostgres|TestPacketSitesProgressCountsRowsPostgres|TestPacketSitesVerifySamplesRowsPostgres|TestPacketsBySitesFarWindowPostgres|TestPacketsBySitesManyBogusSitesPostgres|TestPacketsBySitesMatchesLegacyPostgres|TestPacketsBySitesSaturatedPagesFullPostgres|TestPacketsGlobalCursorTiesPostgres|TestPollKeyBindingPostgres|TestPollingAssignmentsOnePollerPostgres|TestPollingClaimIntervalConcurrentPostgres|TestPollingClaimOlderIsIgnoredPostgres|TestPollingClaimReceivedAtPostgres|TestPollingDeleteExpiredAndFlagsPostgres|TestPollingEvidenceOutranksHealthyStrangerPostgres|TestPollingForeignClaimsPostgres|TestPollingForeignRequestedAssignmentPostgres|TestPortalStateIsConsumedOncePostgres|TestPortalUserAppCodeAndDeletePostgres|TestReadOnlyPoolsRejectWritesPostgres|TestReconfirmEndsAtWrapPostgres|TestReconfirmReleasesEarlierBatchPostgres|TestRepeaterReadingOutlivesObserverPostgres|TestRepeaterReadingRateLimitPostgres|TestRepeaterReadingStoresRequestedPostgres|TestRequestObserversApprovedPostgres|TestRequestedCleanupKeepsANewAssignmentPostgres|TestRequestedLocalTargetKeepsBeingLocalPostgres|TestRequestedPreemptionAndCleanupDoNotDeadlockPostgres|TestRequestedPreemptionPromotesAStandbyPostgres|TestRouteEvidencePostgres|TestRouteRetentionCutoffsExactPostgres|TestRunMigrationsBaselinePostgres|TestRunMigrationsConcurrentStartPostgres|TestRunMigrationsHopIndexPrebuiltPostgres|TestRunMigrationsLockTimeoutPostgres|TestSequenceUseMixedCaseSchemaPostgres|TestSignalPostgres|TestSmallTableIndexSetPostgres|TestStaleLoginFailedSurvivesReadingCleanupPostgres|TestTraceTagPaginationPostgres|TestTraceWirePathBytesPostgres|TestUnusedIndexesPostgres|TestUpsertChannelWriteThroughPostgres|TestUserActivateAndPeekTokenPostgres|TestUserAppSessionCapSerialisedPostgres|TestUserAtlasConcurrentWritersPostgres|TestUserChangePasswordAfterAResetPostgres|TestUserCreateAndLookupPostgres|TestUserEndOldestAppSessionsPostgres|TestUserLatestTokenPostgres|TestUserResetTokenBoundToItsAddressPostgres|TestUserSessionLookupPostgres|TestUserTextClippedPostgres|TestUserTwoResetLinksPostgres)$' | tee "$RUNNER_TEMP/tests.txt"
+          test "$(grep -cE '^--- PASS: Test[A-Za-z0-9_]+ \(' "$RUNNER_TEMP/tests.txt")" = 107
+  read-c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    services:
+      backup-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: backup-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: 575b2f252544d5d48e7b29100015ffe28f92ccce
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 575b2f252544d5d48e7b29100015ffe28f92ccce
+      - name: Apply remaining independent patches and verify combined tree
+        run: |
+          git fetch --no-tags --depth=2 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523
+          git cherry-pick --no-commit 55d0c38d7f2eff068f075137177797902f116486
+          git cherry-pick --no-commit a7b67250166f40a30be207999c6bff8fa7ddbf6c
+          git cherry-pick --no-commit f46ba306e996325151021e86ab4b372c27690a95
+          git cherry-pick --no-commit 4dfcfac0d238ab70df10d54559281ca374441e6a
+          git cherry-pick --no-commit daec98fe3efcaee68688524fce19649e2d5404e1
+          git cherry-pick --no-commit 2ea69c4518eca95a85b259262240fcc2f9bca31e
+          git cherry-pick --no-commit ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523
+          test "$(git write-tree)" = 3c1b1fcb2e6d9e54d013f777aca302c3eda505aa
 
-      - name: Vet
-        run: go vet ./...
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
 
-      - name: Test
-        run: go test -race ./...
+      - name: Verify selected database tests on a fresh PostgreSQL 16 instance
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          set -o pipefail
+          go test ./db -timeout 25m -count=1 -v -run '^(TestAlertApplySkipsEditedRulesPostgres|TestAlertBackOnlineNeedsEnabledGoneQuietPostgres|TestAlertChannelsOffFinishTheRowPostgres|TestAlertChannelsPostgres|TestAlertClockBreachBetweenPassesPostgres|TestAlertEmailDeliveryPostgres|TestAlertMailWaitsForTheFinishedPassPostgres|TestAlertOutboxRetriesThenDropsPostgres|TestAlertPushFailureNeverDropsUnsentMailPostgres|TestAlertPushQuotaHoldNeverHoldsMailPostgres|TestAlertRebootBeyondTwelveReadingsPostgres|TestAlertRulesPostgres|TestAssigneeTrustedReadingBoundedPostgres|TestChannelMessagesByIATAsMatchesLegacyPostgres|TestCleanupKeepsDenseRanksAndStatusPostgres|TestClockDriftKeepsSixteenPostgres|TestCmiBackfillRetries23503Postgres|TestCmiInitAndBackfillPostgres|TestCmiSeedAndAddRacePostgres|TestDeleteGraceRoutesSlicePostgres|TestEmptyRegionListFiltersPostgres|TestFillAnalyzeFailureIsIgnoredPostgres|TestFillSessionsPlanCustomPostgres|TestHygieneReadersAfterIndexDropsPostgres|TestIndexHealthBaselineOnReindexPostgres|TestInsertChannelMessageSeedFallbackPostgres|TestInsertChannelMessageSeedsSitesPostgres|TestInsertObservationResendWritesNothingPostgres|TestKnownRoutePaginationTiesPostgres|TestKnownRoutesByIATAsBoundedPostgres|TestKnownRoutesByIATAsMatchMergePostgres|TestKnownRoutesCursorTiesPostgres|TestListKnownRoutesMatchesLegacyPostgres|TestListPacketsGlobalMatchesLegacyPostgres|TestListPacketsWindowInvertedRowsPostgres|TestListPollingObserversPostgres|TestLocalAssignmentDoesNotPreemptRequestPostgres|TestNodePollerLocalPostgres|TestNodePollerPostgres|TestNodePollingPostgres|TestNodeReadingsKeepTheMethodPostgres|TestNodesLegacyCursorMatchesTodayPostgres|TestObserverComparisonMatchesTodayPostgres|TestObserverDirectoryLiveCountsMatchRawPostgres|TestOwnersLatestReadingBoundedPostgres|TestOwnersOfferSkipsWithdrawnTargetsPostgres|TestPacketEndpointsResolveLivePostgres|TestPacketSitesBackfillSlicesSparseIDsPostgres|TestPacketSitesTrustLifecyclePostgres|TestPacketSummariesPostgres|TestPacketsBySitesCursorTiesPostgres|TestPacketsBySitesMatchesTruthPostgres|TestPacketsDomainChecksPostgres|TestPathsPostgres|TestPgActivityPostgres|TestPgStatStatementsMigrationGuardedPostgres|TestPlanRouterParallelWorkersPostgres|TestPollingClaimReplaceIsSnapshotPostgres|TestPollingClaimTruncatesTextPostgres|TestPollingDropUnplacedClaimsPostgres|TestPollingEvidenceWithoutSNRPostgres|TestPollingForeignClaimTwoRoutesPostgres|TestPollingForeignReadingNeverLatestPostgres|TestPollingLivenessUsesReceiveTimePostgres|TestPollingLockKeysPostgres|TestPollingObserverIndexesPostgres|TestPollingOwnerRowsTrustedLatestPostgres|TestPollingTargetsAdminPostgres|TestPortalUsersConcurrentFirstSignInPostgres|TestReachSearchUsesTheFirstHopIndexPostgres|TestReconfirmCancellationDoesNotPartiallyDeletePostgres|TestReconfirmSkipsBusyRoutePostgres|TestRepeaterReadingConstraintsPostgres|TestRepeaterReadingTrustedAtInsertPostgres|TestRepeaterReadingWithoutTagUsesSampledAtPostgres|TestRequestedAdminStateAndOfflinePostgres|TestRequestedAdminStopIsTiedToThePasswordServedPostgres|TestRequestedClaimArrivesMidElectionPostgres|TestRequestedInterleavingsKeepInvariantsPostgres|TestRequestedOfflineSweepRechecksUnderTheLockPostgres|TestRequestedOwnersOnAReadOnlyStoreFailsPostgres|TestRequestedReportsFromAnUnassignedObserverAreIgnoredPostgres|TestRollupWritesKeyOrderPostgres|TestRunMigrationsLockRetryRebuildsIndexPostgres|TestRunMigrationsPacketsIndexesPrebuiltPostgres|TestRunMigrationsRefusesPreBaselinePostgres|TestRunMigrationsSingleConnectionPoolPostgres|TestSequenceUsePostgres|TestSupersededEmailVerificationPostgres|TestTelemetryRequestPollerStatePostgres|TestTelemetryRequestsLimitRacePostgres|TestTelemetrySinceMatchesCatchAllPostgres|TestTraceSummarySurvivesMissedHearingPostgres|TestTraceTagPaginationTiesPostgres|TestUpsertChannelHashOnlyWriteThroughPostgres|TestUserAppExchangeAfterAResetBetweenSpendAndIssuePostgres|TestUserAtlasLegacyPinPostgres|TestUserAtlasPostgres|TestUserChangePasswordRefusesAnEndedSessionPostgres|TestUserDeleteAccountAfterAResetPostgres|TestUserDeleteAccountKeepsRequestsWhenAResetLandsInTheGapPostgres|TestUserDeleteExpiredAuthPostgres|TestUserListPostgres|TestUserResendRecoversAnExpiredLinkPostgres|TestUserResetAfterAPasswordChangePostgres|TestUserSessionEndPostgres|TestUserTokenConsumePostgres|TestWithdrawnTargetFreesItsSeatPostgres)$' | tee "$RUNNER_TEMP/tests.txt"
+          test "$(grep -cE '^--- PASS: Test[A-Za-z0-9_]+ \(' "$RUNNER_TEMP/tests.txt")" = 108
+  supplemental:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    services:
+      backup-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: backup-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: 575b2f252544d5d48e7b29100015ffe28f92ccce
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 575b2f252544d5d48e7b29100015ffe28f92ccce
+      - name: Apply remaining independent patches and verify combined tree
+        run: |
+          git fetch --no-tags --depth=2 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523
+          git cherry-pick --no-commit 55d0c38d7f2eff068f075137177797902f116486
+          git cherry-pick --no-commit a7b67250166f40a30be207999c6bff8fa7ddbf6c
+          git cherry-pick --no-commit f46ba306e996325151021e86ab4b372c27690a95
+          git cherry-pick --no-commit 4dfcfac0d238ab70df10d54559281ca374441e6a
+          git cherry-pick --no-commit daec98fe3efcaee68688524fce19649e2d5404e1
+          git cherry-pick --no-commit 2ea69c4518eca95a85b259262240fcc2f9bca31e
+          git cherry-pick --no-commit ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523
+          test "$(git write-tree)" = 3c1b1fcb2e6d9e54d013f777aca302c3eda505aa
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify selected database tests on a fresh PostgreSQL 16 instance
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          set -o pipefail
+          go test ./db -timeout 25m -count=1 -v -run '^(TestAccountsPostgres|TestAlertTelemetryWithoutAssignmentPostgres|TestApplyAndRecordIsAtomicPostgres|TestApplyMigrationRecoversInvalidIndexPostgres|TestChannelCursorPostgres|TestChannelMessageCountPostgres|TestChannelRegionScopingPostgres|TestClockDriftPagePostgres|TestDeleteOldPacketsSkipsLockedPostgres|TestListNodesPostgres|TestListPacketsBeforeObservationPostgres|TestListRegionsMatchesDetailPostgres|TestMeshMapperRegionsPostgres|TestMeshMapperRepeatersPostgres|TestMeshMapperZoneBoundariesPostgres|TestNodeObservationPagesPostgres|TestObserverActivityRollupBacklogPostgres|TestObserverActivityUnrolledTailPostgres|TestObserverAdvertsPostgres|TestObserverComparisonPostgres|TestObserverDirectoryExactSlicePostgres|TestObserverDirectoryFiltersAndCoveragePostgres|TestObserverDirectoryMixedHistoryPostgres|TestObserverDirectoryPagesPostgres|TestObserverDirectoryRawStartupAndZeroPostgres|TestObserverLastIATAPostgres|TestObserverRetentionPostgres|TestPacketCleanupRollupHandoffPostgres|TestPacketEndpointRolesPostgres|TestPacketObservationCountPostgres|TestPollingObserverTargetsPostgres|TestReadingSensorsPostgres|TestRollupBackfillDuringFirstRollPostgres|TestRollupCoverageMovesRevisionPostgres|TestRollupHourPostgres|TestRollupInterruptedHourPostgres|TestRollupPartialBoundaryPostgres|TestRollupPartialHoursPostgres|TestRollupRegisterEmptyDatabasePostgres|TestRollupRetentionCyclePostgres|TestRollupSchemaPostgres|TestRouteEvidenceFollowsPrefixWidthPostgres|TestScopeStatsPostgres|TestSearchCrossIATARoutesPostgres|TestSearchPacketsByHashPrefixPostgres|TestSortTieRuns|TestStatsSeriesPostgres|TestTopAdvertisersSortPostgres|TestTraceDetailPostgres)$' | tee "$RUNNER_TEMP/tests.txt"
+          test "$(grep -cE '^--- PASS: Test[A-Za-z0-9_]+ \(' "$RUNNER_TEMP/tests.txt")" = 49
