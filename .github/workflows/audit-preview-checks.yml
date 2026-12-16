@@ -5,55 +5,86 @@ on:
 permissions:
   contents: read
 jobs:
-  directory-cursor:
-    name: Analyze & Test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: n30nex/beacon-flutter-app
-          ref: 211b275a0866843ea502ba118977abfb330f6801
-          persist-credentials: false
-      - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 211b275a0866843ea502ba118977abfb330f6801
-
-      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: 'stable'
-          flutter-version: '3.47.5'
-          cache: true
-
-      - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed .
-      - run: flutter analyze
-      - run: flutter test
-
-
-  page-load:
+  node-query:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: n30nex/beacon-web-contributions
-          ref: b22afbfb73bd860c7808e55e1d9c2e2c09db1eaa
+          repository: n30nex/beacon-server-contributions
+          ref: 575b2f252544d5d48e7b29100015ffe28f92ccce
           persist-credentials: false
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = b22afbfb73bd860c7808e55e1d9c2e2c09db1eaa
+        run: test "$(git rev-parse HEAD)" = 575b2f252544d5d48e7b29100015ffe28f92ccce
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: 24
-          cache: npm
-
-      - name: Install
-        run: npm ci
+          go-version-file: go.mod
+          cache: true
 
       - name: Build
-        run: npm run build
+        run: go build ./...
 
-      - name: Lint
-        run: npm run lint
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
 
       - name: Test
-        run: npm test
+        run: go test ./...
+
+      - name: API handler race tests
+        run: go test -race ./internal/api/handlers
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
+
+
+  alert-delay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Alert race tests
+        run: go test -race ./internal/alerts
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
+
