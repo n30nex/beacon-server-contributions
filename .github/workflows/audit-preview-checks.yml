@@ -5,27 +5,86 @@ on:
 permissions:
   contents: read
 jobs:
-  chart-poll:
-    name: Analyze & Test
+  ingest-topic:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v4
         with:
-          repository: n30nex/beacon-flutter-app
-          ref: db970a223cc7a42554d2fac258f0bca4c2018257
+          repository: n30nex/beacon-server-contributions
+          ref: daec98fe3efcaee68688524fce19649e2d5404e1
           persist-credentials: false
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = db970a223cc7a42554d2fac258f0bca4c2018257
+        run: test "$(git rev-parse HEAD)" = daec98fe3efcaee68688524fce19649e2d5404e1
 
-      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: actions/setup-go@v5
         with:
-          channel: 'stable'
-          flutter-version: '3.47.5'
+          go-version-file: go.mod
           cache: true
 
-      - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed .
-      - run: flutter analyze
-      - run: flutter test
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Ingest race tests
+        run: go test -race ./internal/ingest
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
+
+
+  queue-depth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: 4dfcfac0d238ab70df10d54559281ca374441e6a
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 4dfcfac0d238ab70df10d54559281ca374441e6a
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Ingest race tests
+        run: go test -race ./internal/ingest
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
 
