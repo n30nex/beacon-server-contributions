@@ -5,55 +5,35 @@ on:
 permissions:
   contents: read
 jobs:
-  mobile-next:
-    name: Analyze & Test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: n30nex/beacon-flutter-app
-          ref: 86c2e02ab5b955acf2214b806361b6e2cb4465ba
-          persist-credentials: false
-      - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 86c2e02ab5b955acf2214b806361b6e2cb4465ba
-
-      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: 'stable'
-          flutter-version: '3.47.5'
-          cache: true
-
-      - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed .
-      - run: flutter analyze
-      - run: flutter test
-
-
-  ws-frames:
+  fcm-retry:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: n30nex/beacon-web-contributions
-          ref: c35f75bc8b32eaa2f9b8456a202f0a910376d401
+          repository: n30nex/beacon-push
+          ref: 6a83a49ac052cc27584021ded0d2f1f98e070129
           persist-credentials: false
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = c35f75bc8b32eaa2f9b8456a202f0a910376d401
+        run: test "$(git rev-parse HEAD)" = 6a83a49ac052cc27584021ded0d2f1f98e070129
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: 24
-          cache: npm
-
-      - name: Install
-        run: npm ci
+          go-version-file: go.mod
+          cache: true
 
       - name: Build
-        run: npm run build
+        run: go build ./...
 
-      - name: Lint
-        run: npm run lint
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
 
       - name: Test
-        run: npm test
+        run: go test -race ./...
