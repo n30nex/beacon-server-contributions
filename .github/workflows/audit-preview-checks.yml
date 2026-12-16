@@ -1,31 +1,20 @@
-name: Test Beacon web with both catalogs
+name: Verify Beacon fourth pass
 on:
   push:
     branches: [codex/beacon-fourth-checks-20261216]
 permissions:
   contents: read
 jobs:
-  stack-web:
+  web-fr:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           repository: n30nex/beacon-web-contributions
-          ref: b852b50cbca1db8b03bccfc84209a3781adc847c
+          ref: 62094a6bca736bbc7531f2bb816b1164ddd61827
           persist-credentials: false
-          fetch-depth: 2
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = b852b50cbca1db8b03bccfc84209a3781adc847c
-      - name: Apply remaining independent patches and verify combined tree
-        run: |
-          git fetch --no-tags --depth=2 origin c3258cb00a69b58e144730772bf33970f0061b7a 45ecb2da493d11872709a9cbaa0c0812b5d6362e b22afbfb73bd860c7808e55e1d9c2e2c09db1eaa c35f75bc8b32eaa2f9b8456a202f0a910376d401 671e02e781866063478d1ab8bb4af7105a55ceac b118f15f13164949287164a2a72233aa78958d8a
-          git cherry-pick --no-commit c3258cb00a69b58e144730772bf33970f0061b7a
-          git cherry-pick --no-commit 45ecb2da493d11872709a9cbaa0c0812b5d6362e
-          git cherry-pick --no-commit b22afbfb73bd860c7808e55e1d9c2e2c09db1eaa
-          git cherry-pick --no-commit c35f75bc8b32eaa2f9b8456a202f0a910376d401
-          git cherry-pick --no-commit 671e02e781866063478d1ab8bb4af7105a55ceac
-          git cherry-pick --no-commit b118f15f13164949287164a2a72233aa78958d8a
-          test "$(git write-tree)" = 051779668d77826ec63a03ae944c2b191a654245
+        run: test "$(git rev-parse HEAD)" = 62094a6bca736bbc7531f2bb816b1164ddd61827
 
       - uses: actions/setup-node@v4
         with:
