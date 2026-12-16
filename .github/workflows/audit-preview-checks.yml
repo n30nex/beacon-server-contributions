@@ -5,128 +5,16 @@ on:
 permissions:
   contents: read
 jobs:
-  status-preserve:
-    runs-on: ubuntu-latest
-    services:
-      backup-postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: backup-ci-only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: n30nex/beacon-server-contributions
-          ref: c89db2edaffc61969f79fd37942d42e2c897c4e2
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = c89db2edaffc61969f79fd37942d42e2c897c4e2
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build
-        run: go build ./...
-
-      - name: Format check
-        run: |
-          if [ -n "$(gofmt -l .)" ]; then
-            echo "The following files are not formatted:"
-            gofmt -l .
-            exit 1
-          fi
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test
-        run: go test ./...
-
-      - name: DB race tests
-        run: go test -race ./db
-      - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
-
-      - name: Vulnerability check
-        run: govulncheck ./...
-      - name: Validate partial observer settings on dev and this commit
-        env:
-          BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD^)" = d4d5d3b327f399ef2fc76b318d249c697ea8168f
-          git show HEAD^:db/observers.go > "$RUNNER_TEMP/baseline.go"
-          printf '{"Replace":{"%s/db/observers.go":"%s/baseline.go"}}' "$PWD" "$RUNNER_TEMP" > "$RUNNER_TEMP/baseline.json"
-          if go test -overlay "$RUNNER_TEMP/baseline.json" ./db -count=1 -run '^TestObserverPartialStatusPostgres$' -v > "$RUNNER_TEMP/red.log" 2>&1; then
-            echo "Expected dev to lose observer settings"
-            exit 1
-          fi
-          cat "$RUNNER_TEMP/red.log"
-          grep -q 'lost radio after partial update' "$RUNNER_TEMP/red.log"
-          go test ./db -count=1 -run '^TestObserver(PartialStatusPostgres|StatusOmitsUnknownSettings)$' -v | tee "$RUNNER_TEMP/green.log"
-          grep -q '^--- PASS: TestObserverPartialStatusPostgres' "$RUNNER_TEMP/green.log"
-
-  radio-fields:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: n30nex/beacon-server-contributions
-          ref: 0053001de1ca97ca64ba6b8987684b2c37851187
-          persist-credentials: false
-      - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 0053001de1ca97ca64ba6b8987684b2c37851187
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build
-        run: go build ./...
-
-      - name: Format check
-        run: |
-          if [ -n "$(gofmt -l .)" ]; then
-            echo "The following files are not formatted:"
-            gofmt -l .
-            exit 1
-          fi
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test
-        run: go test ./...
-
-      - name: Ingest race tests
-        run: go test -race ./internal/ingest
-      - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
-
-      - name: Vulnerability check
-        run: govulncheck ./...
-
-
   push-serial:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           repository: n30nex/beacon-push
-          ref: e2558fd04d70ccb3068fe5fc1dcc182dd9f3b7f5
+          ref: 7b881a8da804d7fd1fd6d70184a6c7fefe7a4d73
           persist-credentials: false
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = e2558fd04d70ccb3068fe5fc1dcc182dd9f3b7f5
+        run: test "$(git rev-parse HEAD)" = 7b881a8da804d7fd1fd6d70184a6c7fefe7a4d73
 
       - uses: actions/setup-go@v5
         with:
