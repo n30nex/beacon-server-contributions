@@ -1,11 +1,76 @@
-name: Check Beacon audit branches
+name: Check combined Beacon patches
 on:
   push:
     branches: [codex/beacon-system-checks-20261216]
 permissions:
   contents: read
 jobs:
-  lookup-help:
+  stack-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-web-contributions
+          ref: 45ecb2da493d11872709a9cbaa0c0812b5d6362e
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 45ecb2da493d11872709a9cbaa0c0812b5d6362e
+      - name: Apply remaining independent patches and verify combined tree
+        run: |
+          git fetch --no-tags --depth=2 origin c3258cb00a69b58e144730772bf33970f0061b7a
+          git cherry-pick --no-commit c3258cb00a69b58e144730772bf33970f0061b7a
+          test "$(git write-tree)" = 24d548c360f18e1fbba6b74b11974ba8b2b9acd2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+  stack-flutter-app:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: n30nex/beacon-flutter-app
+          ref: db970a223cc7a42554d2fac258f0bca4c2018257
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = db970a223cc7a42554d2fac258f0bca4c2018257
+      - name: Apply remaining independent patches and verify combined tree
+        run: |
+          git fetch --no-tags --depth=2 origin 37a7c5481825a9cca8fb401a5f2231c9039ad547
+          git cherry-pick --no-commit 37a7c5481825a9cca8fb401a5f2231c9039ad547
+          test "$(git write-tree)" = 497d6fb8440cfbb2994fec1d1fc4859ff25ae652
+
+      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+          cache: true
+
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze
+      - run: flutter test
+
+
+  stack-server:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,8 +78,18 @@ jobs:
           repository: n30nex/beacon-server-contributions
           ref: 2ea69c4518eca95a85b259262240fcc2f9bca31e
           persist-credentials: false
+          fetch-depth: 2
       - name: Verify source revision
         run: test "$(git rev-parse HEAD)" = 2ea69c4518eca95a85b259262240fcc2f9bca31e
+      - name: Apply remaining independent patches and verify combined tree
+        run: |
+          git fetch --no-tags --depth=2 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1
+          git cherry-pick --no-commit 55d0c38d7f2eff068f075137177797902f116486
+          git cherry-pick --no-commit a7b67250166f40a30be207999c6bff8fa7ddbf6c
+          git cherry-pick --no-commit f46ba306e996325151021e86ab4b372c27690a95
+          git cherry-pick --no-commit 4dfcfac0d238ab70df10d54559281ca374441e6a
+          git cherry-pick --no-commit daec98fe3efcaee68688524fce19649e2d5404e1
+          test "$(git write-tree)" = 48e4a7b466f660768aabdb6654327169df423cc6
 
       - uses: actions/setup-go@v5
         with:
@@ -38,11 +113,50 @@ jobs:
       - name: Test
         run: go test ./...
 
-      - name: MCP race tests
-        run: go test -race ./internal/mcp
+      - name: MCP and ingest race tests
+        run: go test -race ./internal/mcp ./internal/ingest
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@latest
 
       - name: Vulnerability check
         run: govulncheck ./...
 
+
+  stack-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-push
+          ref: 18ace303e6a9abf2597e5b82f4dafc8457ee5381
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 18ace303e6a9abf2597e5b82f4dafc8457ee5381
+      - name: Apply remaining independent patches and verify combined tree
+        run: |
+          git fetch --no-tags --depth=2 origin 902f4face2e75462627670d433dedf19dc3b9104
+          git cherry-pick --no-commit 902f4face2e75462627670d433dedf19dc3b9104
+          test "$(git write-tree)" = ed2395420eb47b90b638312670bdab4a66488ffc
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./...
