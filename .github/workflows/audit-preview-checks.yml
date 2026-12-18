@@ -1,13 +1,12 @@
-name: Measure Beacon store lookups
+name: Beacon audit on 18 December
 on:
   push:
     branches: [codex/beacon-review4-ci-20261218]
 permissions:
   contents: read
 jobs:
-  lookup-test:
+  foreign-slots:
     runs-on: ubuntu-latest
-    timeout-minutes: 32
     services:
       backup-postgres:
         image: postgres:16-alpine
@@ -24,152 +23,57 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: n30nex/beacon-server-contributions
-          ref: 14376b7eba9774fb22e08565efda84436c1832fa
+          ref: 12a2d655a4dcf36c4cfba058dc5735bdbf32c966
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 14376b7eba9774fb22e08565efda84436c1832fa
-      - name: Apply remaining independent patches and verify combined tree
-        run: |
-          set -eo pipefail
-          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 55d0c38d7f2eff068f075137177797902f116486 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f a7b67250166f40a30be207999c6bff8fa7ddbf6c | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f f46ba306e996325151021e86ab4b372c27690a95 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4dfcfac0d238ab70df10d54559281ca374441e6a | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f daec98fe3efcaee68688524fce19649e2d5404e1 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 2ea69c4518eca95a85b259262240fcc2f9bca31e | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 575b2f252544d5d48e7b29100015ffe28f92ccce | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 335d746f5e3e2de8f58289358dbee36139a7d05c | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 13cf794eaff3ee2bea5730ed27958d364e31ce22 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4f26f1a0b926a253f7720f3174168e6986dedeee | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 0053001de1ca97ca64ba6b8987684b2c37851187 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f c89db2edaffc61969f79fd37942d42e2c897c4e2 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 7629873884f2fdfb631c41e50e56bf51703cabb6 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 043e17872b02085b92d95736f1ebb5b674f65d84 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 8941952fc00df5001fb5ec53b54745a369474fcb | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 5a20e9a868ecb8313e3201f0b27986d9c4c3917b | git apply --index --3way
-          test "$(git write-tree)" = 1590a4ca07a4ff0dc974e4cb5acb6cafb70623d3
+        run: test "$(git rev-parse HEAD)" = 12a2d655a4dcf36c4cfba058dc5735bdbf32c966
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
 
-      - name: Compare endpoint candidates and radio reads on a temporary PostgreSQL fixture
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Polling race tests
+        run: go test -race ./internal/polling
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
+
+
+      - name: Reproduce the missing capacity against the parent and verify the patch
         env:
           BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
         run: |
-          cat > db/audit_lookup_test.go <<'GO'
-          package db
-
-          import (
-              "context"
-              "fmt"
-              "os"
-              "reflect"
-              "slices"
-              "strings"
-              "testing"
-              "time"
-
-              "github.com/google/uuid"
-              "github.com/jackc/pgx/v5"
-          )
-
-          func TestLookupWork(t *testing.T) {
-              ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-              defer cancel()
-              conn, err := pgx.Connect(ctx, os.Getenv("BEACON_TEST_POSTGRES_DSN"))
-              if err != nil {
-                  t.Fatal(err)
-              }
-              defer conn.Close(context.Background())
-              tx, err := conn.Begin(ctx)
-              if err != nil {
-                  t.Fatal(err)
-              }
-              defer tx.Rollback(context.Background())
-              _, err = tx.Exec(ctx, strings.ReplaceAll(SQL, "FIXTURE_REGION", "YKF"))
-              if err != nil {
-                  t.Fatal(err)
-              }
-              store := New(tx, nil, 0, 0)
-              keys := [][]byte{{0xaa}, {0xbb}}
-              type hits map[string][]string
-              lookup := func(paired bool) hits {
-                  groups := [][][]byte{keys}
-                  if !paired {
-                      groups = [][][]byte{keys[:1], keys[1:]}
-                  }
-                  got := hits{}
-                  for _, hs := range groups {
-                      entries, e := store.ResolveEndpointHashes(ctx, "YKF", hs)
-                      if e != nil {
-                          t.Fatal(e)
-                      }
-                      for prefix, rows := range entries {
-                          for _, r := range rows {
-                              got[prefix] = append(got[prefix], r.NodeID.String())
-                          }
-                          slices.Sort(got[prefix])
-                      }
-                  }
-                  return got
-              }
-              expected := lookup(false)
-              if len(expected) != 2 || len(expected["aa"]) != 4 || len(expected["bb"]) != 4 || !reflect.DeepEqual(expected, lookup(true)) {
-                  t.Fatal("candidates differ")
-              }
-              for i := 0; i < 20; i++ {
-                  lookup(i%2 == 0)
-              }
-              for sample := 0; sample < 8; sample++ {
-                  for _, paired := range []bool{sample%2 == 0, sample%2 != 0} {
-                      start := time.Now()
-                      for i := 0; i < 500; i++ {
-                          if !reflect.DeepEqual(lookup(paired), expected) {
-                              t.Fatal("candidate mismatch")
-                          }
-                      }
-                      fmt.Printf("PAIR %t %d\n", paired, time.Since(start).Microseconds())
-                  }
-              }
-              id := uuid.MustParse("10000000-0000-4000-8000-000000000001")
-              samples := []int64{}
-              for i := 0; i < 1000; i++ {
-                  sf := int16(7)
-                  if i >= 500 {
-                      sf = 10
-                  }
-                  if i == 500 {
-                      if _, err = tx.Exec(ctx, "update observers set radio_sf=10"); err != nil {
-                          t.Fatal(err)
-                      }
-                  }
-                  start := time.Now()
-                  r, e := store.GetObserverRadio(ctx, id)
-                  samples = append(samples, time.Since(start).Nanoseconds())
-                  if e != nil || r.SF != sf {
-                      t.Fatalf("reading %d failed", i)
-                  }
-              }
-              slices.Sort(samples)
-              fmt.Printf("RADIO %d %d %d\n", len(samples), samples[499], samples[949])
-          }
-
-          const SQL = `
-          create temp table nodes(id uuid primary key,name text,latitude double precision,longitude double precision,public_key bytea);
-          create temp table node_short_ids(iata text,node_id uuid,prefix_1 bytea);
-          create index on node_short_ids(iata,prefix_1);
-          insert into nodes select md5(i::text)::uuid,'test',43,-80,set_byte(decode(repeat('00',32),'hex'),0,i%256)
-           from generate_series(1,1024)i;
-          insert into node_short_ids select 'FIXTURE_REGION',id,substring(public_key,1,1) from nodes;
-          create temp table observers(id uuid primary key,radio_freq_mhz real,radio_bw_khz real,radio_sf smallint,radio_cr smallint);
-          insert into observers values('10000000-0000-4000-8000-000000000001',915,125,7,5);
-          analyze node_short_ids;
-          analyze nodes;
-          `
-          GO
-          go test ./db -count=1 -v -run '^TestLookupWork$'
+          set -euo pipefail
+          git archive d4d5d3b327f399ef2fc76b318d249c697ea8168f db/polling.go db/queries/polling.sql db/sqlc | tar -x
+          mv db/migrations/109_foreign_claim_limits.sql "$RUNNER_TEMP/109.sql"
+          if go test ./db -count=1 -run '^TestNodePollerForeignPostgres$' -v > "$RUNNER_TEMP/old.txt" 2>&1; then
+            echo "Missing baseline failure"
+            exit 1
+          fi
+          grep -F 'expected one of one slots and a 60 minute interval' "$RUNNER_TEMP/old.txt"
+          git restore --source=HEAD -- db/polling.go db/queries/polling.sql db/sqlc db/migrations/109_foreign_claim_limits.sql
+          git diff --exit-code
+          go test ./db -timeout 10m -count=1 -run '^Test(PollingForeign.*|NodePoller.*)Postgres$' -v | tee "$RUNNER_TEMP/fixed.txt"
+          grep -F -- '--- PASS: TestNodePollerForeignPostgres' "$RUNNER_TEMP/fixed.txt"
+          go test ./cmd/beacon -count=1 -run '^Test(PollingEndToEnd|ReadOnlyBootWritesNothing|BackupConfiguration)Postgres$' -v
