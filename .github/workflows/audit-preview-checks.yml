@@ -5,16 +5,16 @@ on:
 permissions:
   contents: read
 jobs:
-  endpoint-pair:
+  hop-proof:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           repository: n30nex/beacon-server-contributions
-          ref: 14376b7eba9774fb22e08565efda84436c1832fa
+          ref: 5a20e9a868ecb8313e3201f0b27986d9c4c3917b
           persist-credentials: false
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 14376b7eba9774fb22e08565efda84436c1832fa
+        run: test "$(git rev-parse HEAD)" = 5a20e9a868ecb8313e3201f0b27986d9c4c3917b
 
       - uses: actions/setup-go@v5
         with:
@@ -45,3 +45,37 @@ jobs:
 
       - name: Vulnerability check
         run: govulncheck ./...
+
+
+  finish-wait:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-push
+          ref: f6ce638ab65e5642897cfc49961d97f5f9a66360
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = f6ce638ab65e5642897cfc49961d97f5f9a66360
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./...
