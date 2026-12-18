@@ -5,26 +5,43 @@ on:
 permissions:
   contents: read
 jobs:
-  packet-evict:
-    name: packet-evict
+  broker-retry:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v4
         with:
-          repository: n30nex/beacon-flutter-app
-          ref: 2c92c76b74b38a0db7947bfc2661a5686a13df84
+          repository: n30nex/beacon-server-contributions
+          ref: 8941952fc00df5001fb5ec53b54745a369474fcb
           persist-credentials: false
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 2c92c76b74b38a0db7947bfc2661a5686a13df84
+        run: test "$(git rev-parse HEAD)" = 8941952fc00df5001fb5ec53b54745a369474fcb
 
-      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: actions/setup-go@v5
         with:
-          channel: 'stable'
-          flutter-version: '3.47.5'
+          go-version-file: go.mod
           cache: true
 
-      - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed .
-      - run: flutter analyze
-      - run: flutter test
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Presence race tests
+        run: go test -race ./internal/presence
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
