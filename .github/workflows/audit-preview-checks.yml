@@ -1,0 +1,30 @@
+name: Beacon audit on 18 December
+on:
+  push:
+    branches: [codex/beacon-review4-ci-20261218]
+permissions:
+  contents: read
+jobs:
+  packet-evict:
+    name: packet-evict
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: n30nex/beacon-flutter-app
+          ref: 2c92c76b74b38a0db7947bfc2661a5686a13df84
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 2c92c76b74b38a0db7947bfc2661a5686a13df84
+
+      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+          cache: true
+
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze
+      - run: flutter test
