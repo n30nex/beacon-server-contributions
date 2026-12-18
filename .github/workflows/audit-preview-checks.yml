@@ -5,16 +5,16 @@ on:
 permissions:
   contents: read
 jobs:
-  broker-retry:
+  endpoint-pair:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           repository: n30nex/beacon-server-contributions
-          ref: 8941952fc00df5001fb5ec53b54745a369474fcb
+          ref: 14376b7eba9774fb22e08565efda84436c1832fa
           persist-credentials: false
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 8941952fc00df5001fb5ec53b54745a369474fcb
+        run: test "$(git rev-parse HEAD)" = 14376b7eba9774fb22e08565efda84436c1832fa
 
       - uses: actions/setup-go@v5
         with:
@@ -38,8 +38,8 @@ jobs:
       - name: Test
         run: go test ./...
 
-      - name: Presence race tests
-        run: go test -race ./internal/presence
+      - name: Ingest race tests
+        run: go test -race ./internal/ingest
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@latest
 
