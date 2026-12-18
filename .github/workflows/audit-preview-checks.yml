@@ -5,30 +5,26 @@ on:
 permissions:
   contents: read
 jobs:
-  hidden-ticks:
+  packet-evict:
+    name: packet-evict
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: n30nex/beacon-web-contributions
-          ref: 8c78eb1a2a901cfe42e09242c35dd0c32f7a3dc6
+          repository: n30nex/beacon-flutter-app
+          ref: 04358d4608ae87ab840f3bee8460465a2569c857
           persist-credentials: false
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 8c78eb1a2a901cfe42e09242c35dd0c32f7a3dc6
+        run: test "$(git rev-parse HEAD)" = 04358d4608ae87ab840f3bee8460465a2569c857
 
-      - uses: actions/setup-node@v4
+      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
-          node-version: 24
-          cache: npm
+          channel: 'stable'
+          flutter-version: '3.47.5'
+          cache: true
 
-      - name: Install
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Test
-        run: npm test
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze
+      - run: flutter test
