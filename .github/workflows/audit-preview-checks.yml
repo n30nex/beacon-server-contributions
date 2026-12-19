@@ -1,10 +1,147 @@
-name: Check Beacon database groups
+name: Verify trace contract and database integration
 on:
   push:
     branches: [codex/beacon-review-ci-20261219]
 permissions:
   contents: read
 jobs:
+  trace-regions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: DB race tests
+        run: go test -race ./db
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
+  stack-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: 831218f613a4e274c7e9b4978c793652a7d808df
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 831218f613a4e274c7e9b4978c793652a7d808df
+      - name: Apply remaining independent patches and verify combined tree
+        run: |
+          set -eo pipefail
+          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 55d0c38d7f2eff068f075137177797902f116486 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f a7b67250166f40a30be207999c6bff8fa7ddbf6c | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f f46ba306e996325151021e86ab4b372c27690a95 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4dfcfac0d238ab70df10d54559281ca374441e6a | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f daec98fe3efcaee68688524fce19649e2d5404e1 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 2ea69c4518eca95a85b259262240fcc2f9bca31e | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 575b2f252544d5d48e7b29100015ffe28f92ccce | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 335d746f5e3e2de8f58289358dbee36139a7d05c | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 13cf794eaff3ee2bea5730ed27958d364e31ce22 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4f26f1a0b926a253f7720f3174168e6986dedeee | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 0053001de1ca97ca64ba6b8987684b2c37851187 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f c89db2edaffc61969f79fd37942d42e2c897c4e2 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 7629873884f2fdfb631c41e50e56bf51703cabb6 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 043e17872b02085b92d95736f1ebb5b674f65d84 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 8941952fc00df5001fb5ec53b54745a369474fcb | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 5a20e9a868ecb8313e3201f0b27986d9c4c3917b | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 14376b7eba9774fb22e08565efda84436c1832fa | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5 | git apply --index --3way
+          test "$(git write-tree)" = f243780a90eece22cfaaafc9d21525d86f2b81ae
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Combined server race tests
+        run: go test -race ./internal/mcp ./internal/ingest ./internal/alerts ./internal/api/handlers ./internal/hub ./internal/presence ./internal/polling ./db
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
+  dev-trace-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    services:
+      backup-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: backup-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: d4d5d3b327f399ef2fc76b318d249c697ea8168f
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = d4d5d3b327f399ef2fc76b318d249c697ea8168f
+      - name: Verify selected database tests on a fresh PostgreSQL 16 instance
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          set -o pipefail
+          go test ./db -count=1 -run '^TestChannelMessageScopesPostgres$' -v
+          go test ./db -count=1 -run '^TestTraceDetailPostgres$' -v
   read-a:
     runs-on: ubuntu-latest
     timeout-minutes: 32
@@ -32,7 +169,7 @@ jobs:
       - name: Apply remaining independent patches and verify combined tree
         run: |
           set -eo pipefail
-          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 59ddfd55dac0f9acd969416f3b268fdb08a75b17
+          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 55d0c38d7f2eff068f075137177797902f116486 | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f a7b67250166f40a30be207999c6bff8fa7ddbf6c | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f f46ba306e996325151021e86ab4b372c27690a95 | git apply --index --3way
@@ -52,8 +189,8 @@ jobs:
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 5a20e9a868ecb8313e3201f0b27986d9c4c3917b | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 14376b7eba9774fb22e08565efda84436c1832fa | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 59ddfd55dac0f9acd969416f3b268fdb08a75b17 | git apply --index --3way
-          test "$(git write-tree)" = 45c2e9275b5334e0dddea0428d9651ef21e14682
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5 | git apply --index --3way
+          test "$(git write-tree)" = f243780a90eece22cfaaafc9d21525d86f2b81ae
 
       - uses: actions/setup-go@v5
         with:
@@ -95,7 +232,7 @@ jobs:
       - name: Apply remaining independent patches and verify combined tree
         run: |
           set -eo pipefail
-          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 59ddfd55dac0f9acd969416f3b268fdb08a75b17
+          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 55d0c38d7f2eff068f075137177797902f116486 | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f a7b67250166f40a30be207999c6bff8fa7ddbf6c | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f f46ba306e996325151021e86ab4b372c27690a95 | git apply --index --3way
@@ -115,8 +252,8 @@ jobs:
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 5a20e9a868ecb8313e3201f0b27986d9c4c3917b | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 14376b7eba9774fb22e08565efda84436c1832fa | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 59ddfd55dac0f9acd969416f3b268fdb08a75b17 | git apply --index --3way
-          test "$(git write-tree)" = 45c2e9275b5334e0dddea0428d9651ef21e14682
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5 | git apply --index --3way
+          test "$(git write-tree)" = f243780a90eece22cfaaafc9d21525d86f2b81ae
 
       - uses: actions/setup-go@v5
         with:
@@ -158,7 +295,7 @@ jobs:
       - name: Apply remaining independent patches and verify combined tree
         run: |
           set -eo pipefail
-          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 59ddfd55dac0f9acd969416f3b268fdb08a75b17
+          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 55d0c38d7f2eff068f075137177797902f116486 | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f a7b67250166f40a30be207999c6bff8fa7ddbf6c | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f f46ba306e996325151021e86ab4b372c27690a95 | git apply --index --3way
@@ -178,8 +315,8 @@ jobs:
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 5a20e9a868ecb8313e3201f0b27986d9c4c3917b | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 14376b7eba9774fb22e08565efda84436c1832fa | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 59ddfd55dac0f9acd969416f3b268fdb08a75b17 | git apply --index --3way
-          test "$(git write-tree)" = 45c2e9275b5334e0dddea0428d9651ef21e14682
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5 | git apply --index --3way
+          test "$(git write-tree)" = f243780a90eece22cfaaafc9d21525d86f2b81ae
 
       - uses: actions/setup-go@v5
         with:
@@ -221,7 +358,7 @@ jobs:
       - name: Apply remaining independent patches and verify combined tree
         run: |
           set -eo pipefail
-          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 59ddfd55dac0f9acd969416f3b268fdb08a75b17
+          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 55d0c38d7f2eff068f075137177797902f116486 | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f a7b67250166f40a30be207999c6bff8fa7ddbf6c | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f f46ba306e996325151021e86ab4b372c27690a95 | git apply --index --3way
@@ -241,8 +378,8 @@ jobs:
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 5a20e9a868ecb8313e3201f0b27986d9c4c3917b | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 14376b7eba9774fb22e08565efda84436c1832fa | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 | git apply --index --3way
-          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 59ddfd55dac0f9acd969416f3b268fdb08a75b17 | git apply --index --3way
-          test "$(git write-tree)" = 45c2e9275b5334e0dddea0428d9651ef21e14682
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5 | git apply --index --3way
+          test "$(git write-tree)" = f243780a90eece22cfaaafc9d21525d86f2b81ae
 
       - uses: actions/setup-go@v5
         with:
