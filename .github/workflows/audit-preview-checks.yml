@@ -1,0 +1,58 @@
+name: Beacon audit on 19 December
+on:
+  push:
+    branches: [codex/beacon-review-ci-20261219]
+permissions:
+  contents: read
+jobs:
+  copy-feedback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-web-contributions
+          ref: 04988aedbc9c6f101c0536e40b9e58214c0c9288
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 04988aedbc9c6f101c0536e40b9e58214c0c9288
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+  flow-lists:
+    name: flow-lists
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: n30nex/beacon-flutter-app
+          ref: 0ff21915e8e8d739b7f2d9af1e9b484606e13195
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 0ff21915e8e8d739b7f2d9af1e9b484606e13195
+
+      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+          cache: true
+
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze
+      - run: flutter test
