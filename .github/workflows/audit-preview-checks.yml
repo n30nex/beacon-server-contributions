@@ -5,54 +5,119 @@ on:
 permissions:
   contents: read
 jobs:
-  copy-feedback:
+  trace-regions:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: n30nex/beacon-web-contributions
-          ref: 04988aedbc9c6f101c0536e40b9e58214c0c9288
+          repository: n30nex/beacon-server-contributions
+          ref: 59ddfd55dac0f9acd969416f3b268fdb08a75b17
           persist-credentials: false
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 04988aedbc9c6f101c0536e40b9e58214c0c9288
+        run: test "$(git rev-parse HEAD)" = 59ddfd55dac0f9acd969416f3b268fdb08a75b17
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: 24
-          cache: npm
-
-      - name: Install
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Test
-        run: npm test
-
-  flow-lists:
-    name: flow-lists
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: n30nex/beacon-flutter-app
-          ref: 0ff21915e8e8d739b7f2d9af1e9b484606e13195
-          persist-credentials: false
-      - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 0ff21915e8e8d739b7f2d9af1e9b484606e13195
-
-      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: 'stable'
-          flutter-version: '3.47.5'
+          go-version-file: go.mod
           cache: true
 
-      - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed .
-      - run: flutter analyze
-      - run: flutter test
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: DB race tests
+        run: go test -race ./db
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
+
+
+  packet-paths:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: 831218f613a4e274c7e9b4978c793652a7d808df
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 831218f613a4e274c7e9b4978c793652a7d808df
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: DB race tests
+        run: go test -race ./db
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Vulnerability check
+        run: govulncheck ./...
+
+
+  relay-cancel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-push
+          ref: 3bdf7425a760c864667120d79fa416a9de04102a
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 3bdf7425a760c864667120d79fa416a9de04102a
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Format check
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./...
