@@ -1,95 +1,25 @@
-name: Combined Beacon audit on 19 December
+name: Check Beacon database groups
 on:
   push:
     branches: [codex/beacon-review-ci-20261219]
 permissions:
   contents: read
 jobs:
-  stack-web:
+  read-a:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: n30nex/beacon-web-contributions
-          ref: 04988aedbc9c6f101c0536e40b9e58214c0c9288
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 04988aedbc9c6f101c0536e40b9e58214c0c9288
-      - name: Apply remaining independent patches and verify combined tree
-        run: |
-          set -eo pipefail
-          git fetch --no-tags --depth=3 origin c3258cb00a69b58e144730772bf33970f0061b7a 45ecb2da493d11872709a9cbaa0c0812b5d6362e b22afbfb73bd860c7808e55e1d9c2e2c09db1eaa c35f75bc8b32eaa2f9b8456a202f0a910376d401 62094a6bca736bbc7531f2bb816b1164ddd61827 b118f15f13164949287164a2a72233aa78958d8a b852b50cbca1db8b03bccfc84209a3781adc847c fccc69558c05f2fbaf96ed06398cf8008262999e 8c78eb1a2a901cfe42e09242c35dd0c32f7a3dc6
-          git diff --binary 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba c3258cb00a69b58e144730772bf33970f0061b7a | git apply --index --3way
-          git diff --binary 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 45ecb2da493d11872709a9cbaa0c0812b5d6362e | git apply --index --3way
-          git diff --binary 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba b22afbfb73bd860c7808e55e1d9c2e2c09db1eaa | git apply --index --3way
-          git diff --binary 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba c35f75bc8b32eaa2f9b8456a202f0a910376d401 | git apply --index --3way
-          git diff --binary 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 62094a6bca736bbc7531f2bb816b1164ddd61827 | git apply --index --3way
-          git diff --binary 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba b118f15f13164949287164a2a72233aa78958d8a | git apply --index --3way
-          git diff --binary 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba b852b50cbca1db8b03bccfc84209a3781adc847c | git apply --index --3way
-          git diff --binary 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba fccc69558c05f2fbaf96ed06398cf8008262999e | git apply --index --3way
-          git diff --binary 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 8c78eb1a2a901cfe42e09242c35dd0c32f7a3dc6 | git apply --index --3way
-          test "$(git write-tree)" = 8fa24aaf3f523b72669f6405be2be85353f86c6b
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Test
-        run: npm test
-
-  stack-flutter-app:
-    name: stack-flutter-app
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: n30nex/beacon-flutter-app
-          ref: 0ff21915e8e8d739b7f2d9af1e9b484606e13195
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 0ff21915e8e8d739b7f2d9af1e9b484606e13195
-      - name: Apply remaining independent patches and verify combined tree
-        run: |
-          set -eo pipefail
-          git fetch --no-tags --depth=3 origin 37a7c5481825a9cca8fb401a5f2231c9039ad547 db970a223cc7a42554d2fac258f0bca4c2018257 211b275a0866843ea502ba118977abfb330f6801 86c2e02ab5b955acf2214b806361b6e2cb4465ba 13d4b1c67c70925facc951ecbcbc14ff458cf1e5 1791963ce3bdc3ca308727c2fa5f70f92f964b9f 9bf946746d21dd620d75bb04830fc800d3b68109 e3e8ee327a10060a508c3c2da5e081045f34e847 04358d4608ae87ab840f3bee8460465a2569c857
-          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 37a7c5481825a9cca8fb401a5f2231c9039ad547 | git apply --index --3way
-          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 db970a223cc7a42554d2fac258f0bca4c2018257 | git apply --index --3way
-          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 211b275a0866843ea502ba118977abfb330f6801 | git apply --index --3way
-          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 86c2e02ab5b955acf2214b806361b6e2cb4465ba | git apply --index --3way
-          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 13d4b1c67c70925facc951ecbcbc14ff458cf1e5 | git apply --index --3way
-          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 1791963ce3bdc3ca308727c2fa5f70f92f964b9f | git apply --index --3way
-          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 9bf946746d21dd620d75bb04830fc800d3b68109 | git apply --index --3way
-          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 e3e8ee327a10060a508c3c2da5e081045f34e847 | git apply --index --3way
-          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 04358d4608ae87ab840f3bee8460465a2569c857 | git apply --index --3way
-          test "$(git write-tree)" = 44787537b3933e12a3bd48a59faddc16a4f204a4
-
-      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: 'stable'
-          flutter-version: '3.47.5'
-          cache: true
-
-      - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed .
-      - run: flutter analyze
-      - run: flutter test
-
-
-  stack-server:
-    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    services:
+      backup-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: backup-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -130,74 +60,200 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Build
-        run: go build ./...
-
-      - name: Format check
+      - name: Verify selected database tests on a fresh PostgreSQL 16 instance
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
         run: |
-          if [ -n "$(gofmt -l .)" ]; then
-            echo "The following files are not formatted:"
-            gofmt -l .
-            exit 1
-          fi
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test
-        run: go test ./...
-
-      - name: Combined server race tests
-        run: go test -race ./internal/mcp ./internal/ingest ./internal/alerts ./internal/api/handlers ./internal/hub ./internal/presence ./internal/polling ./db
-      - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
-
-      - name: Vulnerability check
-        run: govulncheck ./...
-
-
-  stack-push:
+          set -o pipefail
+          go test ./db -count=1 -run '^TestChannelMessageScopesPostgres$' -v
+          go test ./db -timeout 25m -count=1 -v -run '^(TestAPIStoreHopStatementsUnnamedPostgres|TestAlertChannelsRetryOnlyWhatFailedPostgres|TestAlertClockNeedsConsecutiveAdvertsPostgres|TestAlertEmailGroupsAreNotSplitPostgres|TestAlertEvaluationCursorPostgres|TestAlertEvaluationGuardPostgres|TestAlertObserverThatIsAlsoANodePostgres|TestAlertPolledNeedsACurrentSourcePostgres|TestAlertPushPerDevicePostgres|TestAlertPushRateLimitHoldsWithoutAttemptsPostgres|TestAlertValuelessNoticesSendNullPostgres|TestBigintCursorsPostgres|TestChannelHashOnlyRehearPostgres|TestChannelMessagesZeroHitRegionPostgres|TestCmiFirstVerificationPostgres|TestCmiMigrationsIndexSetPostgres|TestCorroborateReadingsReachesEveryReadingPostgres|TestCorroborateReadingsUncountedFirstPostgres|TestCrossingsAndReachPostgres|TestDBStatementsNoExtensionPostgres|TestDeleteUserNewTargetNoDeadlockPostgres|TestDeletingRequestHasIndexedReverseReferencePostgres|TestFillPacketSitesSliceRetries23503Postgres|TestKnownRoutesIndexSetPostgres|TestListKnownRoutesPostgres|TestListNodesSortedPostgres|TestMeshMapperCataloguePostgres|TestNodeLocationResetPostgres|TestNodePollerReadIsOneSnapshotPostgres|TestNodeReadersAfterIndexDropsPostgres|TestNodesPageCursorTiesPostgres|TestObservationSignalFillPostgres|TestObservationSignalFillRacePostgres|TestObservationsIndexSetPostgres|TestObserverActivityLiveCountsMatchRawPostgres|TestObserverAdvertsPartialIndexPostgres|TestObserversNextCursorFromLastSeenPostgres|TestOperatorDeleteNewRequestPostgres|TestOwnersApprovalReadErrorFailsAnswerPostgres|TestPacedBackfillSlicesPostgres|TestPacketSitesAuditPostgres|TestPacketSitesAuditTakesNewestHearingPostgres|TestPacketSitesBackfillResumesAcrossGapsPostgres|TestPacketSitesMigrationsIndexSetPostgres|TestPacketSitesRaceMaxMergePostgres|TestPacketSitesReconcilePostgres|TestPacketsBySitesBoundedPostgres|TestPacketsBySitesFallbackKeepsPageCursorPostgres|TestPacketsLatestObserverTiePostgres|TestPgStatStatementsMigrationNoCreatableSchemaPostgres|TestPlanRouterClassCUnnamedPostgres|TestPollingApprovedAuthorityPostgres|TestPollingCandidatesEvidencePostgres|TestPollingCandidatesEvidenceSincePostgres|TestPollingClaimIntervalPostgres|TestPollingClaimLimitsPostgres|TestPollingElectionConcurrentPostgres|TestPollingElectionLockPostgres|TestPollingForeignClaimedIsPerTargetPostgres|TestPollingForeignReadingNeedsApprovalPostgres|TestPollingForeignRequestNeedsAcknowledgementPostgres|TestPollingOrphanCleanupWaitsForElectionPostgres|TestPollingOwnerRowsLatestTsPostgres|TestPollingOwnerRowsRequestedPostgres|TestPortalUsersPostgres|TestPreemptionOffersReplacementAtZeroFreeSlotsPostgres|TestReadersAfterIndexDropsPostgres|TestReconfirmBatchTimeoutKeepsConnectionPostgres|TestReconfirmCountsOnlyRemainingRowsOnSkipPostgres|TestReconfirmNeighborsKeepsOnlyUniqueRegionalIdentitiesPostgres|TestReconfirmPreservesRouteDataPostgres|TestReconfirmSweepMatchesLegacyPostgres|TestRepeaterReadingDedupPostgres|TestRepeaterReadingObserverBudgetPostgres|TestRepeaterReadingRateLimitConcurrentPostgres|TestRepeaterReadingTrustMigrationBackfillPostgres|TestRepeaterReadingWaitsForOpenInsertPostgres|TestRequestedPasswordOnlyGoesToAnObserverApprovedNowPostgres|TestRequestedSeatsGoToOlderRequestsInOrderPostgres|TestRequestedSeatsTwoTargetRacePostgres|TestRequestedTargetsEndToEndPostgres|TestResetAfterDisablePostgres|TestRollHourSetsWorkMemPostgres|TestRouteEvidenceIndexPostgres|TestRouteSearchHopOrderPostgres|TestRunMigrationsIndexesValidPostgres|TestRunMigrationsLockRetryPostgres|TestStaleLoginFailedAfterWorkingPollPostgres|TestStatsNodeTypesSplitPostgres|TestStatsProbeMatchesTodayPostgres|TestSweepPacketSitesFrontsPlanPostgres|TestTelemetryRequestsPostgres|TestTraceSummaryLongestReachedPostgres|TestTraceTagsKeysetMatchesTodayPostgres|TestUserAppExchangeSerialisedWithResetPostgres|TestUserAtlasReadIsOneSnapshotPostgres|TestUserChangeEmailAfterAResetPostgres|TestUserDeleteCascadePostgres|TestUserDeleteStaleUnverifiedPostgres|TestUserDevicesPostgres|TestUserDuplicatesPostgres|TestUserLoginSerialisedWithResetPostgres|TestUserPendingEmailPostgres|TestUserPendingSignupKeptForSevenDaysPostgres|TestUserTokenConsumeRacePostgres|TestWaitForPreBootWritersPostgres)$' | tee "$RUNNER_TEMP/tests.txt"
+          test "$(grep -cE '^--- PASS: Test[A-Za-z0-9_]+ \(' "$RUNNER_TEMP/tests.txt")" = 106
+  read-b:
     runs-on: ubuntu-latest
+    timeout-minutes: 32
+    services:
+      backup-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: backup-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: n30nex/beacon-push
-          ref: 3bdf7425a760c864667120d79fa416a9de04102a
+          repository: n30nex/beacon-server-contributions
+          ref: 831218f613a4e274c7e9b4978c793652a7d808df
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source revision
-        run: test "$(git rev-parse HEAD)" = 3bdf7425a760c864667120d79fa416a9de04102a
+        run: test "$(git rev-parse HEAD)" = 831218f613a4e274c7e9b4978c793652a7d808df
       - name: Apply remaining independent patches and verify combined tree
         run: |
           set -eo pipefail
-          git fetch --no-tags --depth=3 origin 902f4face2e75462627670d433dedf19dc3b9104 18ace303e6a9abf2597e5b82f4dafc8457ee5381 2a967817f80780c06ad24c8764d8e99840e29edc 6a83a49ac052cc27584021ded0d2f1f98e070129 7b881a8da804d7fd1fd6d70184a6c7fefe7a4d73 8393ff441577abc236e386a4900d7da27368a9dd 2a1699d2e1ffaf578dd1d8057b4a763907c792ac
-          git diff --binary a173c075f2442bb258b72bced594a8d88fe6ddaa 902f4face2e75462627670d433dedf19dc3b9104 | git apply --index --3way
-          git diff --binary a173c075f2442bb258b72bced594a8d88fe6ddaa 18ace303e6a9abf2597e5b82f4dafc8457ee5381 | git apply --index --3way
-          git diff --binary a173c075f2442bb258b72bced594a8d88fe6ddaa 2a967817f80780c06ad24c8764d8e99840e29edc | git apply --index --3way
-          git diff --binary a173c075f2442bb258b72bced594a8d88fe6ddaa 6a83a49ac052cc27584021ded0d2f1f98e070129 | git apply --index --3way
-          git diff --binary a173c075f2442bb258b72bced594a8d88fe6ddaa 7b881a8da804d7fd1fd6d70184a6c7fefe7a4d73 | git apply --index --3way
-          git diff --binary a173c075f2442bb258b72bced594a8d88fe6ddaa 8393ff441577abc236e386a4900d7da27368a9dd | git apply --index --3way
-          git diff --binary a173c075f2442bb258b72bced594a8d88fe6ddaa 2a1699d2e1ffaf578dd1d8057b4a763907c792ac | git apply --index --3way
-          test "$(git write-tree)" = c620ffe880d91934804f070e218e32ec8cd6a96c
+          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 59ddfd55dac0f9acd969416f3b268fdb08a75b17
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 55d0c38d7f2eff068f075137177797902f116486 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f a7b67250166f40a30be207999c6bff8fa7ddbf6c | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f f46ba306e996325151021e86ab4b372c27690a95 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4dfcfac0d238ab70df10d54559281ca374441e6a | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f daec98fe3efcaee68688524fce19649e2d5404e1 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 2ea69c4518eca95a85b259262240fcc2f9bca31e | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 575b2f252544d5d48e7b29100015ffe28f92ccce | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 335d746f5e3e2de8f58289358dbee36139a7d05c | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 13cf794eaff3ee2bea5730ed27958d364e31ce22 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4f26f1a0b926a253f7720f3174168e6986dedeee | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 0053001de1ca97ca64ba6b8987684b2c37851187 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f c89db2edaffc61969f79fd37942d42e2c897c4e2 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 7629873884f2fdfb631c41e50e56bf51703cabb6 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 043e17872b02085b92d95736f1ebb5b674f65d84 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 8941952fc00df5001fb5ec53b54745a369474fcb | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 5a20e9a868ecb8313e3201f0b27986d9c4c3917b | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 14376b7eba9774fb22e08565efda84436c1832fa | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 59ddfd55dac0f9acd969416f3b268fdb08a75b17 | git apply --index --3way
+          test "$(git write-tree)" = 45c2e9275b5334e0dddea0428d9651ef21e14682
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
 
-      - name: Build
-        run: go build ./...
-
-      - name: Format check
+      - name: Verify selected database tests on a fresh PostgreSQL 16 instance
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
         run: |
-          if [ -n "$(gofmt -l .)" ]; then
-            echo "The following files are not formatted:"
-            gofmt -l .
-            exit 1
-          fi
+          set -o pipefail
+          go test ./db -count=1 -run '^TestChannelMessageScopesPostgres$' -v
+          go test ./db -timeout 25m -count=1 -v -run '^(TestAddChannelMessageIATAPostgres|TestAdminStopReportRacesElectionPostgres|TestAdminStopReportSurvivesTransientFailurePostgres|TestAdvertsWaitForPayloadTypeBackfillPostgres|TestAlertEmailStaysPendingUntilSentPostgres|TestAlertEvaluationPassPostgres|TestAlertOutboxChannelMigrationPostgres|TestAlertPushDeliveryPostgres|TestAlertPushSlowRelayDeliversEverythingPostgres|TestAlertRulesRaceWithAtlasWritePostgres|TestAlertSendGuardPostgres|TestAlertTelemetryStopsWhenPollingIsOffPostgres|TestChannelMessageScopesPostgres|TestClockDriftWideValuesPostgres|TestCmiMessageRangeReconcilePostgres|TestCmiObservationRangeReconcilePostgres|TestCmiTrustLifecyclePostgres|TestCorroborateReadingsPostgres|TestDBStatementsPostgres|TestDeleteExpiredRoutesPostgres|TestDeleteOldPacketsBatchesPostgres|TestDeviceTokenMovesAcrossUsersPostgres|TestDeviceTokenSimultaneousRegistrationsPostgres|TestEmailChangeAfterDisablePostgres|TestFillAnalyzeOnlyNeverAnalyzedPostgres|TestFillPacketSitesSliceIdempotentPostgres|TestGlobalHopBranchesMatchTodayPostgres|TestGraceWatermarkHeldByLockedRowPostgres|TestHygieneIndexSetPostgres|TestIndexHealthPacketSitesFreshBaselinePostgres|TestInsertObservationMaintainsPacketSitesPostgres|TestInsertObservationSiteFallbackPostgres|TestKnownRoutesColumnsPostgres|TestKnownRoutesHopStatementsStayCustomPostgres|TestKnownRoutesUnanalyzedRegionPostgres|TestListLatestNodeReadingsPostgres|TestNodeActivityMatchesRawPostgres|TestNodePollAccessReadPostgres|TestNodePollerForeignPostgres|TestNodeReadingsPostgres|TestObservationSignalNullAndZeroPostgres|TestObserverBrokerSignalPostgres|TestObserverBrokersLastThirtyDaysPostgres|TestObserverChannelReadersAfterIndexDropsPostgres|TestObserverMetricsPostgres|TestObserversLegacyCursorMatchesTodayPostgres|TestOfflineKeepsCredentialStopsPostgres|TestOpenPoolsSettingsPostgres|TestOwnersPasswordFromOneSnapshotPostgres|TestPacketBrokersPostgres|TestPacketSitesAuditSamplesRowsPostgres|TestPacketSitesFirstVerificationPostgres|TestPacketSitesInitAndBackfillPostgres|TestPacketSitesProgressCountsRowsPostgres|TestPacketSitesVerifySamplesRowsPostgres|TestPacketsBySitesFarWindowPostgres|TestPacketsBySitesManyBogusSitesPostgres|TestPacketsBySitesMatchesLegacyPostgres|TestPacketsBySitesSaturatedPagesFullPostgres|TestPacketsGlobalCursorTiesPostgres|TestPollKeyBindingPostgres|TestPollingAssignmentsOnePollerPostgres|TestPollingClaimIntervalConcurrentPostgres|TestPollingClaimOlderIsIgnoredPostgres|TestPollingClaimReceivedAtPostgres|TestPollingDeleteExpiredAndFlagsPostgres|TestPollingEvidenceOutranksHealthyStrangerPostgres|TestPollingForeignClaimsPostgres|TestPollingForeignRequestedAssignmentPostgres|TestPortalStateIsConsumedOncePostgres|TestPortalUserAppCodeAndDeletePostgres|TestReadOnlyPoolsRejectWritesPostgres|TestReconfirmEndsAtWrapPostgres|TestReconfirmReleasesEarlierBatchPostgres|TestRepeaterReadingOutlivesObserverPostgres|TestRepeaterReadingRateLimitPostgres|TestRepeaterReadingStoresRequestedPostgres|TestRequestObserversApprovedPostgres|TestRequestedCleanupKeepsANewAssignmentPostgres|TestRequestedLocalTargetKeepsBeingLocalPostgres|TestRequestedPreemptionAndCleanupDoNotDeadlockPostgres|TestRequestedPreemptionPromotesAStandbyPostgres|TestRouteEvidencePostgres|TestRouteRetentionCutoffsExactPostgres|TestRunMigrationsBaselinePostgres|TestRunMigrationsConcurrentStartPostgres|TestRunMigrationsHopIndexPrebuiltPostgres|TestRunMigrationsLockTimeoutPostgres|TestSequenceUseMixedCaseSchemaPostgres|TestSignalPostgres|TestSmallTableIndexSetPostgres|TestStaleLoginFailedSurvivesReadingCleanupPostgres|TestTraceTagPaginationPostgres|TestTraceWirePathBytesPostgres|TestUnusedIndexesPostgres|TestUpsertChannelWriteThroughPostgres|TestUserActivateAndPeekTokenPostgres|TestUserAppSessionCapSerialisedPostgres|TestUserAtlasConcurrentWritersPostgres|TestUserChangePasswordAfterAResetPostgres|TestUserCreateAndLookupPostgres|TestUserEndOldestAppSessionsPostgres|TestUserLatestTokenPostgres|TestUserResetTokenBoundToItsAddressPostgres|TestUserSessionLookupPostgres|TestUserTextClippedPostgres|TestUserTwoResetLinksPostgres)$' | tee "$RUNNER_TEMP/tests.txt"
+          test "$(grep -cE '^--- PASS: Test[A-Za-z0-9_]+ \(' "$RUNNER_TEMP/tests.txt")" = 107
+  read-c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    services:
+      backup-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: backup-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: 831218f613a4e274c7e9b4978c793652a7d808df
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 831218f613a4e274c7e9b4978c793652a7d808df
+      - name: Apply remaining independent patches and verify combined tree
+        run: |
+          set -eo pipefail
+          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 59ddfd55dac0f9acd969416f3b268fdb08a75b17
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 55d0c38d7f2eff068f075137177797902f116486 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f a7b67250166f40a30be207999c6bff8fa7ddbf6c | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f f46ba306e996325151021e86ab4b372c27690a95 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4dfcfac0d238ab70df10d54559281ca374441e6a | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f daec98fe3efcaee68688524fce19649e2d5404e1 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 2ea69c4518eca95a85b259262240fcc2f9bca31e | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 575b2f252544d5d48e7b29100015ffe28f92ccce | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 335d746f5e3e2de8f58289358dbee36139a7d05c | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 13cf794eaff3ee2bea5730ed27958d364e31ce22 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4f26f1a0b926a253f7720f3174168e6986dedeee | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 0053001de1ca97ca64ba6b8987684b2c37851187 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f c89db2edaffc61969f79fd37942d42e2c897c4e2 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 7629873884f2fdfb631c41e50e56bf51703cabb6 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 043e17872b02085b92d95736f1ebb5b674f65d84 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 8941952fc00df5001fb5ec53b54745a369474fcb | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 5a20e9a868ecb8313e3201f0b27986d9c4c3917b | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 14376b7eba9774fb22e08565efda84436c1832fa | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 59ddfd55dac0f9acd969416f3b268fdb08a75b17 | git apply --index --3way
+          test "$(git write-tree)" = 45c2e9275b5334e0dddea0428d9651ef21e14682
 
-      - name: Vet
-        run: go vet ./...
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
 
-      - name: Test
-        run: go test -race ./...
+      - name: Verify selected database tests on a fresh PostgreSQL 16 instance
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          set -o pipefail
+          go test ./db -count=1 -run '^TestChannelMessageScopesPostgres$' -v
+          go test ./db -timeout 25m -count=1 -v -run '^(TestAlertApplySkipsEditedRulesPostgres|TestAlertBackOnlineNeedsEnabledGoneQuietPostgres|TestAlertChannelsOffFinishTheRowPostgres|TestAlertChannelsPostgres|TestAlertClockBreachBetweenPassesPostgres|TestAlertEmailDeliveryPostgres|TestAlertMailWaitsForTheFinishedPassPostgres|TestAlertOutboxRetriesThenDropsPostgres|TestAlertPushFailureNeverDropsUnsentMailPostgres|TestAlertPushQuotaHoldNeverHoldsMailPostgres|TestAlertRebootBeyondTwelveReadingsPostgres|TestAlertRulesPostgres|TestAssigneeTrustedReadingBoundedPostgres|TestChannelMessagesByIATAsMatchesLegacyPostgres|TestCleanupKeepsDenseRanksAndStatusPostgres|TestClockDriftKeepsSixteenPostgres|TestCmiBackfillRetries23503Postgres|TestCmiInitAndBackfillPostgres|TestCmiSeedAndAddRacePostgres|TestDeleteGraceRoutesSlicePostgres|TestEmptyRegionListFiltersPostgres|TestFillAnalyzeFailureIsIgnoredPostgres|TestFillSessionsPlanCustomPostgres|TestHygieneReadersAfterIndexDropsPostgres|TestIndexHealthBaselineOnReindexPostgres|TestInsertChannelMessageSeedFallbackPostgres|TestInsertChannelMessageSeedsSitesPostgres|TestInsertObservationResendWritesNothingPostgres|TestKnownRoutePaginationTiesPostgres|TestKnownRoutesByIATAsBoundedPostgres|TestKnownRoutesByIATAsMatchMergePostgres|TestKnownRoutesCursorTiesPostgres|TestListKnownRoutesMatchesLegacyPostgres|TestListPacketsGlobalMatchesLegacyPostgres|TestListPacketsWindowInvertedRowsPostgres|TestListPollingObserversPostgres|TestLocalAssignmentDoesNotPreemptRequestPostgres|TestNodePollerLocalPostgres|TestNodePollerPostgres|TestNodePollingPostgres|TestNodeReadingsKeepTheMethodPostgres|TestNodesLegacyCursorMatchesTodayPostgres|TestObserverComparisonMatchesTodayPostgres|TestObserverDirectoryLiveCountsMatchRawPostgres|TestOwnersLatestReadingBoundedPostgres|TestOwnersOfferSkipsWithdrawnTargetsPostgres|TestPacketEndpointsResolveLivePostgres|TestPacketSitesBackfillSlicesSparseIDsPostgres|TestPacketSitesTrustLifecyclePostgres|TestPacketSummariesPostgres|TestPacketsBySitesCursorTiesPostgres|TestPacketsBySitesMatchesTruthPostgres|TestPacketsDomainChecksPostgres|TestPathsPostgres|TestPgActivityPostgres|TestPgStatStatementsMigrationGuardedPostgres|TestPlanRouterParallelWorkersPostgres|TestPollingClaimReplaceIsSnapshotPostgres|TestPollingClaimTruncatesTextPostgres|TestPollingDropUnplacedClaimsPostgres|TestPollingEvidenceWithoutSNRPostgres|TestPollingForeignClaimTwoRoutesPostgres|TestPollingForeignReadingNeverLatestPostgres|TestPollingLivenessUsesReceiveTimePostgres|TestPollingLockKeysPostgres|TestPollingObserverIndexesPostgres|TestPollingOwnerRowsTrustedLatestPostgres|TestPollingTargetsAdminPostgres|TestPortalUsersConcurrentFirstSignInPostgres|TestReachSearchUsesTheFirstHopIndexPostgres|TestReconfirmCancellationDoesNotPartiallyDeletePostgres|TestReconfirmSkipsBusyRoutePostgres|TestRepeaterReadingConstraintsPostgres|TestRepeaterReadingTrustedAtInsertPostgres|TestRepeaterReadingWithoutTagUsesSampledAtPostgres|TestRequestedAdminStateAndOfflinePostgres|TestRequestedAdminStopIsTiedToThePasswordServedPostgres|TestRequestedClaimArrivesMidElectionPostgres|TestRequestedInterleavingsKeepInvariantsPostgres|TestRequestedOfflineSweepRechecksUnderTheLockPostgres|TestRequestedOwnersOnAReadOnlyStoreFailsPostgres|TestRequestedReportsFromAnUnassignedObserverAreIgnoredPostgres|TestRollupWritesKeyOrderPostgres|TestRunMigrationsLockRetryRebuildsIndexPostgres|TestRunMigrationsPacketsIndexesPrebuiltPostgres|TestRunMigrationsRefusesPreBaselinePostgres|TestRunMigrationsSingleConnectionPoolPostgres|TestSequenceUsePostgres|TestSupersededEmailVerificationPostgres|TestTelemetryRequestPollerStatePostgres|TestTelemetryRequestsLimitRacePostgres|TestTelemetrySinceMatchesCatchAllPostgres|TestTraceSummarySurvivesMissedHearingPostgres|TestTraceTagPaginationTiesPostgres|TestUpsertChannelHashOnlyWriteThroughPostgres|TestUserAppExchangeAfterAResetBetweenSpendAndIssuePostgres|TestUserAtlasLegacyPinPostgres|TestUserAtlasPostgres|TestUserChangePasswordRefusesAnEndedSessionPostgres|TestUserDeleteAccountAfterAResetPostgres|TestUserDeleteAccountKeepsRequestsWhenAResetLandsInTheGapPostgres|TestUserDeleteExpiredAuthPostgres|TestUserListPostgres|TestUserResendRecoversAnExpiredLinkPostgres|TestUserResetAfterAPasswordChangePostgres|TestUserSessionEndPostgres|TestUserTokenConsumePostgres|TestWithdrawnTargetFreesItsSeatPostgres)$' | tee "$RUNNER_TEMP/tests.txt"
+          test "$(grep -cE '^--- PASS: Test[A-Za-z0-9_]+ \(' "$RUNNER_TEMP/tests.txt")" = 108
+  supplemental:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    services:
+      backup-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: backup-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: 831218f613a4e274c7e9b4978c793652a7d808df
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 831218f613a4e274c7e9b4978c793652a7d808df
+      - name: Apply remaining independent patches and verify combined tree
+        run: |
+          set -eo pipefail
+          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 59ddfd55dac0f9acd969416f3b268fdb08a75b17
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 55d0c38d7f2eff068f075137177797902f116486 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f a7b67250166f40a30be207999c6bff8fa7ddbf6c | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f f46ba306e996325151021e86ab4b372c27690a95 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4dfcfac0d238ab70df10d54559281ca374441e6a | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f daec98fe3efcaee68688524fce19649e2d5404e1 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 2ea69c4518eca95a85b259262240fcc2f9bca31e | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 575b2f252544d5d48e7b29100015ffe28f92ccce | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 335d746f5e3e2de8f58289358dbee36139a7d05c | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 13cf794eaff3ee2bea5730ed27958d364e31ce22 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4f26f1a0b926a253f7720f3174168e6986dedeee | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 0053001de1ca97ca64ba6b8987684b2c37851187 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f c89db2edaffc61969f79fd37942d42e2c897c4e2 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 7629873884f2fdfb631c41e50e56bf51703cabb6 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 043e17872b02085b92d95736f1ebb5b674f65d84 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 8941952fc00df5001fb5ec53b54745a369474fcb | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 5a20e9a868ecb8313e3201f0b27986d9c4c3917b | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 14376b7eba9774fb22e08565efda84436c1832fa | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 59ddfd55dac0f9acd969416f3b268fdb08a75b17 | git apply --index --3way
+          test "$(git write-tree)" = 45c2e9275b5334e0dddea0428d9651ef21e14682
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify selected database tests on a fresh PostgreSQL 16 instance
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:backup-ci-only@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          set -o pipefail
+          go test ./db -count=1 -run '^TestChannelMessageScopesPostgres$' -v
+          go test ./db -timeout 25m -count=1 -v -run '^(TestAccountsPostgres|TestAlertTelemetryWithoutAssignmentPostgres|TestApplyAndRecordIsAtomicPostgres|TestApplyMigrationRecoversInvalidIndexPostgres|TestChannelCursorPostgres|TestChannelMessageCountPostgres|TestChannelRegionScopingPostgres|TestClockDriftPagePostgres|TestDeleteOldPacketsSkipsLockedPostgres|TestListNodesPostgres|TestListPacketsBeforeObservationPostgres|TestListRegionsMatchesDetailPostgres|TestMeshMapperRegionsPostgres|TestMeshMapperRepeatersPostgres|TestMeshMapperZoneBoundariesPostgres|TestNodeObservationPagesPostgres|TestObserverActivityRollupBacklogPostgres|TestObserverActivityUnrolledTailPostgres|TestObserverAdvertsPostgres|TestObserverComparisonPostgres|TestObserverDirectoryExactSlicePostgres|TestObserverDirectoryFiltersAndCoveragePostgres|TestObserverDirectoryMixedHistoryPostgres|TestObserverDirectoryPagesPostgres|TestObserverDirectoryRawStartupAndZeroPostgres|TestObserverLastIATAPostgres|TestObserverPartialStatusPostgres|TestObserverRetentionPostgres|TestPacketCleanupRollupHandoffPostgres|TestPacketEndpointRolesPostgres|TestPacketObservationCountPostgres|TestPollingObserverTargetsPostgres|TestReadingSensorsPostgres|TestRollupBackfillDuringFirstRollPostgres|TestRollupCoverageMovesRevisionPostgres|TestRollupHourPostgres|TestRollupInterruptedHourPostgres|TestRollupPartialBoundaryPostgres|TestRollupPartialHoursPostgres|TestRollupRegisterEmptyDatabasePostgres|TestRollupRetentionCyclePostgres|TestRollupSchemaPostgres|TestRouteEvidenceFollowsPrefixWidthPostgres|TestScopeStatsPostgres|TestSearchCrossIATARoutesPostgres|TestSearchPacketsByHashPrefixPostgres|TestSortTieRuns|TestStatsSeriesPostgres|TestTopAdvertisersSortPostgres|TestTraceDetailPostgres)$' | tee "$RUNNER_TEMP/tests.txt"
+          test "$(grep -cE '^--- PASS: Test[A-Za-z0-9_]+ \(' "$RUNNER_TEMP/tests.txt")" = 50
