@@ -1,0 +1,77 @@
+name: check web subscriptions alone and with the pending live changes
+on:
+  push:
+    branches: [codex/beacon-qualification-20261228]
+    paths: [.github/workflows/qualify-live-hello.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    name: Live subscriptions (${{ matrix.scope }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [standalone, combined]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: n30nex/beacon-web-contributions
+          ref: 6a1cf12f7e99f0eba493e835138943c3306c41fb
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Check change boundaries
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 6a1cf12f7e99f0eba493e835138943c3306c41fb
+          git diff --check 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba HEAD
+          test "$(git diff --name-only 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba HEAD)" = "$(printf '%s\n' src/api/ws-manager.ts tests/api/ws-manager.test.ts)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Combine the ten audit patches and live-region PR 268
+        if: matrix.scope == 'combined'
+        run: |
+          set -euo pipefail
+          apply_change() {
+            git fetch -q --no-tags --depth=4 "https://github.com/$1.git" "$3"
+            test "$(git rev-parse FETCH_HEAD)" = "$3"
+            git diff --binary "$2" "$3" | git apply --index --3way
+          }
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba c3258cb00a69b58e144730772bf33970f0061b7a # 270
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 45ecb2da493d11872709a9cbaa0c0812b5d6362e # 272
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba b22afbfb73bd860c7808e55e1d9c2e2c09db1eaa # 274
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba c35f75bc8b32eaa2f9b8456a202f0a910376d401 # 276
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba b852b50cbca1db8b03bccfc84209a3781adc847c # 278
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba b118f15f13164949287164a2a72233aa78958d8a # 281
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 62094a6bca736bbc7531f2bb816b1164ddd61827 # 282
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba fccc69558c05f2fbaf96ed06398cf8008262999e # 284
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 8c78eb1a2a901cfe42e09242c35dd0c32f7a3dc6 # 288
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 04988aedbc9c6f101c0536e40b9e58214c0c9288 # 290
+          apply_change ctrlaltjosh/beacon-web f82c5c47e74e9885dfb9959a04f01df5ff4e8ba6 b7845190b1748053ae0c3e5c9b1784dcff4bdcca # 268
+          git diff --cached --check
+          git write-tree
+      - name: Prove the three regressions fail against the unmodified manager
+        if: matrix.scope == 'standalone'
+        run: |
+          set -euo pipefail
+          git restore --source=3e36c23543b1aec4fa586fdbe6c77f0cca0feaba --worktree -- src/api/ws-manager.ts
+          if npm test -- tests/api/ws-manager.test.ts --reporter=json --outputFile="$RUNNER_TEMP/red.json"; then
+            echo "Expected the unchanged implementation to fail"
+            exit 1
+          fi
+          node - "$RUNNER_TEMP/red.json" <<'JS'
+          const r = require(process.argv[2])
+          const failures = r.testResults.flatMap(f => f.assertionResults).filter(t => t.status === 'failed')
+          console.log(r.numPassedTests, 'passed before the fix, failing tests:', failures.map(t => t.title))
+          const expected = ['waits for hello', 'does not repeat a subscription', 'holds changes during a resume']
+          if (r.numFailedTests !== 3 || r.numPassedTests !== 36 || !expected.every(s => failures.some(t => t.title.startsWith(s)))) process.exit(1)
+          JS
+          git restore --source=HEAD --worktree -- src/api/ws-manager.ts
+      - run: npm test -- tests/api/ws-manager.test.ts
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
