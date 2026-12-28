@@ -8,95 +8,108 @@ permissions:
   contents: read
 jobs:
   preview:
-    name: Compare public preview with the qualified web build
+    name: Check server release, web files and configuration
     runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
     timeout-minutes: 6
     steps:
-      - name: Check the public API release and client minimums
-        run: |
-          set -euo pipefail
-          curl -fsS --retry 2 --max-time 20 --max-filesize 131072 'https://canadaverse.org/beacon-dev/api/v1/info' -o info.json
-          jq '{serverVersion, minAppVersion, minWebVersion}' info.json
-          jq -e '.serverVersion == "2.3.5" or .serverVersion == "v2.3.5"' info.json
-      - name: Retrieve the pinned web build manifest
-        if: ${{ !cancelled() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api repos/n30nex/beacon-server-contributions/actions/artifacts/16966821802/zip > web.zip
-          echo 'c76577dd8dc1d18b82ea5638a942b1a0b4e77a2271b19ad361a198ddee7c9475  web.zip' | sha256sum --check
-          unzip -p web.zip artifact.json > manifest.json
-          unzip -p web.zip web-dist.tar > web-dist.tar
-      - name: Verify the entry page and all deployed JS and CSS bytes
-        if: ${{ !cancelled() }}
+      - name: Verify public preview without an artifact download or credentials
         run: |
           python3 - <<'PY'
-          import hashlib, json, pathlib, re, urllib.request
-          base = 'https://canadaverse.org/beacon-dev/'
+          import hashlib, json, re, urllib.request
+
+          # Pinned from the web-dist.tar and artifact.json in build 49726602598.
+          # Source ZIP 16966821802, SHA-256 c76577dd8dc1d18b82ea5638a942b1a0b4e77a2271b19ad361a198ddee7c9475.
+          # Verified in run 52343522444. Regenerate these values from the approved
+          # build before checking a new preview release. Never learn them from the site.
+          expected = {
+              "build": 49726602598,
+              "files": {
+                  "assets/AccountViews-B86Uom2M.js": "f2c99f4a4f0cdfabc56929768eec8a8e9e745eb1184be28666a4f2e98809edbb",
+                  "assets/AccuracyChip-BUXf4nVE.js": "5090b9629e335a5a548e8b6e67f563d6dce302ec0678863fa420fbc84479b1e2",
+                  "assets/AlertRuleList-DWgsIsvB.js": "f26b4f05f61229e328bd733be9923e4c0897707464cf3eeb3fcc33fd0877fed3",
+                  "assets/AtlasPage-XFIfsFXT.js": "429e347fb03dd8827a150819cce36b7e16f0c087995b16f108544285698e063b",
+                  "assets/DetailPanel-gVwVh8iQ.js": "82e892c6fb0294e4481bb0d1f4f8c1df180f866eff9f289688efeb2b9f32c7b5",
+                  "assets/InfoTip-BcruDyI5.js": "e5642f143bf59973cc61c420111ed5da8f0a830fabc58ab2c3970418215ff9ab",
+                  "assets/MapView-DgqEnUDN.js": "f1491b19bb057b2a70d01f6b8ad863eb8f9a6bcadef5b4b986ff27b97e83fa64",
+                  "assets/NodeObserverSection-4aWfThir.js": "2461a4f93ee30da85e8d275224db4a4a874aaf3fc54ad8cab7a46c1de1e76b39",
+                  "assets/NodeTelemetrySection-DGmrGx2r.js": "43fde96a7c43b1565725a20210b2ac3f688f2132e35e9230d63c405a55fa4d01",
+                  "assets/ObserverTab-Bk-pBm5i.js": "fa83b25aeb5cd91066a6b197129c07e46620e23e32cd291b02c59f6b70f11b77",
+                  "assets/PacketPathMap-DiqpZYrk.js": "7c92b52d258cc999f1da24a6588389b8057aaab81f52fc2b397ec36619ba8d68",
+                  "assets/StatsOverview-40AUk4RA.js": "b4a3283bcad72b8fba3b063969aa252406714385fcce1052f53812e83f6829eb",
+                  "assets/Tooltip-8nd_y2Wg.js": "eb128ad3c5000241e28d6fe23404aae2211b304f113d110d85f0061054ab93d5",
+                  "assets/chartOptions-C9Stl2IE.js": "faf29b208d8fbdb1e0705e040fef11f01b9533004f1487b506cc1a2795584b0c",
+                  "assets/chunk-Z7SQORRT-C-d0aAn8.js": "33ced308ae4dec400cd51d1de68d539e2d6ceeda4f03dd07fa03786aed883e05",
+                  "assets/emoji-CZkmbXCT.js": "f890ce6c462ede1d78e02fa75a79534afb5cbd9ca43852a5b3540c8e153d4b39",
+                  "assets/fr-DU-7ntY3.js": "30132fcdee87118bfdca7e386401621568e29937843889486275030e4d3fcb06",
+                  "assets/graph-layout.worker-CyQ_Nloa.js": "f69aba19dbb717a97083f6a5ec754a43cf9fae2819b3c4dbcb2d93dfdeddcb86",
+                  "assets/index-BAnigVvo.css": "1741e7a0484366ee6a1f099031cfcca2fe8c9566b50ebcaeaf1ae97145cacfc0",
+                  "assets/index-BNWwoR78.js": "bb48f5f174544b45b102852af6cf4edaa7eb253385d97d0bd2fb68cdcd333c82",
+                  "assets/map-locale-BkLsCHhl.js": "3f1805f91072ac82c5da6021898beb994b9ca068764f64a723d4975d8c93a3fa",
+                  "assets/map-locale-CKRTiAqP.css": "a44e9c8519685a73587bcb465401eade1c3491d382c22243373c1c42b766f186",
+                  "assets/maplibre-gl-worker-ChSTcg9s.js": "d89aba377424dcb5688db3363539cc2065f0c9df767cb8ed8df4ebec13bbd689",
+                  "assets/observer-id-DrlHsbEQ.js": "0b2cc30348c9d889dfce07838a72e80e4b15a13c46d42500bb6134e2b2ceeb83",
+                  "assets/observer-stats-DoedGm12.js": "e6b65b46a76c6bcd72689f5d42bd9709e5d62431f2601175958b7aad25106945",
+                  "assets/runtime-env-wI1a-acc.js": "82d90938867a28e84cbeba8aabce8dba776dabda8f4787dce3e111b4761376eb",
+                  "assets/signal-DWiYlJhr.js": "46f5a8386e61b1efdf6c28ac27aafc393f4ca835ab3bba05bcb72f9d30fdce17",
+                  "assets/sv-BNzUrWdk.js": "75c3397711330161e99b36100923641d0d1178974820f788b9c609e768b2e47c",
+                  "assets/useMapNodesData-CHZ6u0i6.js": "bc7dbb3545e49e8eb4ff3f2fb30b259ffdab47e1ba97b49f7cca4709a0e3f78c",
+                  "assets/useTelemetry-ByrrGqQt.js": "30a81033749dc4a38f7a8b028a1ae1d92616aca177d3c7b2b167588e9b8fb6d7",
+                  "beacon-logo-icon-blue.png": "fe19ed7caa2b2286df14d673465f485b73304165e55e92aba32774a693d2b00f",
+                  "beacon-logo-icon.png": "15ef5ea231a36e0bb39090217d1bcfa1c0bed8984a86c93a77cdb7fd4d97b464",
+                  "beacon-org-avatar.png": "0c7f1e7460f2d2f6f8dde6084fdb7be801a0de0179af506c30b88f4fae10a90f",
+                  "config.js": "d72fe331f54d7a787526a0518b468613ec73f78678852215ba621d65ab1e77f2",
+                  "favicon.svg": "42e9b0b50d46fae019c05c10efc68369c27aa78e70c4edaaf45ae410024ef7df",
+                  "icons.svg": "b45fa506195cfcdef406ba9f0c77b36ddc1a7c224040926ec70abc2fdea7b93a",
+                  "index.html": "675267848c84ecbce32e6a63938ec7f44a2f86ae8154767f458df65ff108cd0d",
+                  "logo-icon.svg": "cb422efe40ea6ca00e1ff2749e69ffb4b883f5edc39fecbaa12384ae0df94489",
+                  "logo-wordmark.svg": "4c7fa7496a4068e7e429ae0f1fd70129e5a78a65f818cba4a99de1d4243b7f4d",
+                  "themes.json": "5a15a4a623c28ba81ad7ff8653d4f76c249270ac703e68a73e8d4612a81987e8"
+              },
+              "html": "56529cae5c7193625c0565cf1ecc82debe58336f093681a53e5643c964a641a4",
+              "revision": "3e36c23543b1aec4fa586fdbe6c77f0cca0feaba"
+          }
+          root = 'https://canadaverse.org/beacon-dev/'
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+
+          opener = urllib.request.build_opener(NoRedirect)
           def fetch(path):
-              request = urllib.request.Request(base + path, headers={'Accept-Encoding':'identity', 'User-Agent':'Beacon-Preview-Check/1.0'})
-              with urllib.request.urlopen(request, timeout=15) as response:
-                  assert response.url == base + path and response.status == 200
+              req = urllib.request.Request(root + path, headers={
+                  'Accept-Encoding': 'identity', 'User-Agent': 'Beacon-Preview-Check/1.0'})
+              with opener.open(req, timeout=15) as response:
+                  if response.status != 200:
+                      raise RuntimeError('Unexpected HTTP status for ' + path)
                   data = response.read(4_000_001)
-                  assert len(data) <= 4_000_000
+                  if len(data) > 4_000_000:
+                      raise ValueError('Response over limit for ' + path)
                   return data
-          html = fetch('')
-          scripts = sorted(set(re.findall(r'/beacon-dev/(assets/[-a-zA-Z_0-9.]+\.(?:js|css))',html.decode())))
-          print('Assets in the entry page:', scripts)
-          manifest = json.loads(pathlib.Path("manifest.json").read_text())
-          assert manifest["revision"] == "3e36c23543b1aec4fa586fdbe6c77f0cca0feaba"
-          assert manifest["base"] == "/beacon-dev/"
-          assets = {k:v for k,v in manifest["assets"].items() if re.fullmatch(r"assets/[-a-zA-Z_0-9.]+\.(?:css|js)", k)}
-          assert "assets/index-BNWwoR78.js" in scripts and "assets/index-BAnigVvo.css" in scripts
-          assert set(scripts) <= set(assets) and 2 <= len(assets) <= 64
-          entry_match = hashlib.sha256(html).hexdigest() == manifest["assets"]["index.html"]
-          print("Index SHA-256 match:", entry_match)
-          import difflib, tarfile, urllib.parse
-          with tarfile.open('web-dist.tar') as tar:
-              original = tar.extractfile('./index.html').read()
-          assert hashlib.sha256(original).hexdigest() == manifest["assets"]["index.html"]
-          source = original.decode()
-          deployed = html.decode()
-          cloudflare = r'<script\b[^>]*\bsrc="https://static\.cloudflareinsights\.com/beacon\.min\.js[^"]*"[^>]*></script>'
-          def safe_summary(label, text):
-              for tag in re.findall(r'<script\b.*?</script>',text,re.S):
-                  src = re.search(r'\bsrc="([^"]+)"', tag)
-                  if src:
-                      parsed = urllib.parse.urlsplit(src[1])
-                      print(label, 'external script:', parsed.hostname or 'self', parsed.path[:80])
-                  else:
-                      print(label, 'inline script', len(tag), 'runtime config:', '__BEACON_CONFIG__' in tag)
-          safe_summary('built', source)
-          safe_summary('served', deployed)
-          print('Differences in HTML, omitting inline content and data values')
-          for ln in difflib.unified_diff(source.splitlines(),deployed.splitlines(),n=0):
-              if ln.startswith(('+','-')):
-                  print(ln[:1], 'length', len(ln)-1, 'tags', re.findall(r'<(/?[A-Za-z0-9_-]+)',ln)[:10])
-          stripped, count = re.subn(cloudflare, '', deployed)
-          normalized = lambda s: re.sub(r'>\s+<', '><', s.strip())
-          print('Cloudflare script count:',count,'equal without that script and tag whitespace:',normalized(stripped)==normalized(source))
-          config = fetch("config.js")
-          print("Config file matches:",hashlib.sha256(config).hexdigest()==manifest['assets'].get('config.js'))
-          print("Other web build files:", sorted(k for k in manifest['assets'] if not k.endswith(('.gz','.br','.js','.css')))[:35])
-          expected_files = {k:v for k,v in manifest["assets"].items() if not k.endswith(('.gz','.br'))}
-          assert len(expected_files) < 90 and set(assets).issubset(expected_files)
-          print("Qualified baseline:", json.dumps({'files': expected_files, 'html': hashlib.sha256(normalized(source).encode()).hexdigest(), 'revision': manifest['revision'], 'build': 49726602598},sort_keys=True,separators=(',',':')))
-          assert count <= 1 and normalized(stripped)==normalized(source)
-          assert hashlib.sha256(config).hexdigest()==expected_files['config.js']
-          for path, expected in sorted(expected_files.items()):
-              if path in assets or path in ('config.js','index.html'):
-                  continue
-              assert re.fullmatch(r'[-a-zA-Z_0-9]+\.(?:png|svg|json)', path)
-              assert hashlib.sha256(fetch(path)).hexdigest()==expected, path
-          print('Other original files matched:', len(expected_files) - len(assets) - 1)
-          failures = []
-          for path, expected in sorted(assets.items()):
-              if hashlib.sha256(fetch(path)).hexdigest() != expected:
-                  failures.append(path)
-          print("Matched", len(assets)-len(failures), "of", len(assets), "CSS and JavaScript files at", manifest["revision"])
-          assert not failures, failures
+
+          def sha(data):
+              return hashlib.sha256(data).hexdigest()
+
+          info = json.loads(fetch('api/v1/info'))
+          if info.get('serverVersion') != '2.3.5':
+              raise ValueError('Unexpected preview server version')
+          print('Server release matches 2.3.5')
+          # The edge can inject one analytics tag. All other markup must agree,
+          # including script loading order and the runtime config path.
+          index = fetch('')
+          if sha(index) != expected['files']['index.html']:
+              tag = r'<script\b[^>]*\bsrc="https://static\.cloudflareinsights\.com/beacon\.min\.js(?:/[A-Za-z0-9.]+)?"[^>]*></script>'
+              clean, count = re.subn(tag, '', index.decode())
+              normalized = re.sub(r'>\s+<', '><', clean.strip())
+              if count > 1 or sha(normalized.encode()) != expected['html']:
+                  raise ValueError('Entry page differs from the approved build')
+              print('Entry page matches after normalizing tag whitespace and',count,'Cloudflare script(s)')
+          else:
+              print('Entry page matches byte for byte')
+          mismatches = []
+          for path, checksum in expected['files'].items():
+              if path != 'index.html' and sha(fetch(path)) != checksum:
+                  mismatches.append(path)
+          if mismatches:
+              raise ValueError('Changed files: ' + ', '.join(mismatches))
+          print('All',len(expected['files'])-1,'other files match byte for byte:',expected['revision'])
           PY
