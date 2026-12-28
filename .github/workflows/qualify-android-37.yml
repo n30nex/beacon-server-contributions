@@ -53,10 +53,27 @@ jobs:
           set -euo pipefail
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
-          if [ ! -f "$sdk/platforms/android-37/android.jar" ]; then
-            "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37'
+          if [ ! -f "$sdk/platforms/android-37.0/android.jar" ]; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0'
           fi
-          test -s "$sdk/platforms/android-37/android.jar"
+          test -s "$sdk/platforms/android-37.0/android.jar"
+      - name: Retain Flutter 3.47.5's pinned test_api while testing PR 61
+        if: matrix.dependencies == 'notifications-23'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess, re
+          p = Path('pubspec.lock')
+          locked = p.read_text()
+          original = subprocess.check_output(['git','show','HEAD:pubspec.lock'], text=True)
+          section = re.compile(r'^  test_api:\n(?:    .*\n)+', re.M)
+          base = section.search(original).group()
+          assert 'version: "0.7.12"' in base and 'version: "0.7.14"' in section.search(locked).group()
+          p.write_text(section.sub(lambda _: base, locked))
+          PY
+          git add pubspec.lock
+          git diff --cached --stat
       - run: flutter pub get --enforce-lockfile
       - name: Verify dependency and Flutter versions
         run: |
