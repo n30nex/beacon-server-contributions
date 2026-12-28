@@ -49,7 +49,14 @@ jobs:
           channel: 'stable'
           flutter-version: '3.47.5'
       - name: Install Android platform
-        run: sdkmanager 'platforms;android-37'
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          if [ ! -f "$sdk/platforms/android-37/android.jar" ]; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37'
+          fi
+          test -s "$sdk/platforms/android-37/android.jar"
       - run: flutter pub get --enforce-lockfile
       - name: Verify dependency and Flutter versions
         run: |
