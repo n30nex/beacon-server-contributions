@@ -8,7 +8,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -16,7 +15,6 @@ import (
 
 	sqlc "github.com/MeshCore-Beacon/beacon-server/db/sqlc"
 	"github.com/MeshCore-Beacon/beacon-server/internal/api"
-	"github.com/jackc/pgx/v5"
 )
 
 //go:embed queries/queries.sql
@@ -24,24 +22,17 @@ var clockTestQueries string
 
 // Fixture writes are confined to temporary tables in a rolled-back transaction.
 func TestClockDriftPagePostgres(t *testing.T) {
-	dsn := os.Getenv("BEACON_TEST_POSTGRES_DSN")
-	if dsn == "" {
-		t.Skip("set BEACON_TEST_POSTGRES_DSN for the PostgreSQL regression test")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	conn, err := pgx.Connect(ctx, dsn)
-	if err != nil {
+	ctx, pool := schemaPool(t)
+	if err := RunMigrations(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close(context.Background())
-	tx, err := conn.Begin(ctx)
+	tx, err := pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer tx.Rollback(context.Background())
 	for _, table := range []string{"nodes", "node_iatas"} {
-		if _, err := tx.Exec(ctx, "CREATE TEMP TABLE "+table+" (LIKE public."+table+" INCLUDING ALL) ON COMMIT DROP"); err != nil {
+		if _, err := tx.Exec(ctx, "CREATE TEMP TABLE "+table+" (LIKE "+table+" INCLUDING ALL) ON COMMIT DROP"); err != nil {
 			t.Fatal(err)
 		}
 	}
