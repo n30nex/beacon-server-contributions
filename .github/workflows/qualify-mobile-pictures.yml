@@ -1,0 +1,35 @@
+name: reproduce missing mobile picture controls on upstream dev
+on:
+  push:
+    branches: [codex/beacon-qualification-20261228]
+    paths: [.github/workflows/qualify-mobile-pictures.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: n30nex/beacon-flutter-app
+          ref: e9af7e0d329c9c7d3f6deca6700b26271afa1e05
+          persist-credentials: false
+          fetch-depth: 10
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+      - run: flutter pub get --enforce-lockfile
+      - name: Reproduce the two absent buttons
+        run: |
+          set -euo pipefail
+          git diff --exit-code 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD -- lib
+          if flutter test --no-pub test/packets/picture_test.dart --reporter expanded > "$RUNNER_TEMP/before" 2>&1; then
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/before"
+          grep -F 'View image (im3, 16×16)' "$RUNNER_TEMP/before"
+          grep -F 'View image (im4, 16×16)' "$RUNNER_TEMP/before"
+          grep -F '+1 -2:' "$RUNNER_TEMP/before"
