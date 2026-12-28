@@ -1,4 +1,4 @@
-name: verify balanced PostgreSQL suites on the pinned 21-patch server tree
+name: verify balanced PostgreSQL suites with the isolated clock drift fixture
 on:
   push:
     branches: [codex/beacon-qualification-20261228]
@@ -63,6 +63,17 @@ jobs:
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 | git apply --index --3way
           git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5 | git apply --index --3way
           test "$(git write-tree)" = f243780a90eece22cfaaafc9d21525d86f2b81ae
+      - name: Apply only the isolated clock drift test setup
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=2 origin 6aec77421ea825517518e6b71086fd0f00e7ec83
+          test "$(git rev-parse FETCH_HEAD^)" = d4d5d3b327f399ef2fc76b318d249c697ea8168f
+          file=db/clock_drift_integration_test.go
+          test "$(git diff --name-only FETCH_HEAD^ FETCH_HEAD)" = "$file"
+          git diff --exit-code d4d5d3b327f399ef2fc76b318d249c697ea8168f -- "$file"
+          git diff --binary FETCH_HEAD^ FETCH_HEAD | git apply --index
+          git diff --exit-code FETCH_HEAD -- "$file"
+          git diff --cached --check f243780a90eece22cfaaafc9d21525d86f2b81ae
 
       - uses: actions/setup-go@v5
         with:
@@ -466,8 +477,46 @@ jobs:
           set -euo pipefail
           # The package must use a fresh test database. Do not skip tests or
           # run one of the selected names again as a separate readiness probe.
+          test -z "$(gofmt -l db/clock_drift_integration_test.go)"
           names="$RUNNER_TEMP/names"
           go test ./db -timeout 18m -count=1 -v -run "^($(paste -sd '|' "$names"))$" | tee "$RUNNER_TEMP/report"
           awk '/^--- PASS: Test[A-Za-z0-9_]+ \(/ { print $3 }' "$RUNNER_TEMP/report" | LC_ALL=C sort > "$RUNNER_TEMP/passed"
           diff -u "$names" "$RUNNER_TEMP/passed"
           echo "$(wc -l < "$names") test names matched the manifest."
+  clock-alone:
+    name: Clock drift on empty PostgreSQL 16
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: local-fixture-${{ github.run_id }}
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 6aec77421ea825517518e6b71086fd0f00e7ec83
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Confirm the isolated regression works and leaves the default schema empty
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:local-fixture-${{ github.run_id }}@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          set -euo pipefail
+          check_clean() {
+            test "$(psql "$BEACON_TEST_POSTGRES_DSN" -XAtc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' OR schemaname LIKE 'migrate_test_%'")" = 0
+          }
+          check_clean
+          go test ./db -count=1 -v -run '^TestClockDriftPagePostgres$' | tee "$RUNNER_TEMP/clock"
+          grep '^--- PASS: TestClockDriftPagePostgres ' "$RUNNER_TEMP/clock"
+          check_clean
