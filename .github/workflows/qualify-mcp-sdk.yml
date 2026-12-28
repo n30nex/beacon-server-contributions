@@ -1,0 +1,73 @@
+name: check MCP lookup, result shaping and guide against the SDK draft
+on:
+  push:
+    branches: [codex/beacon-qualification-20261228]
+    paths: [.github/workflows/qualify-mcp-sdk.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 14ded2869ac24346c89d9dbf9e4c2d0fb0300b48
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check the integration diff against the SDK draft
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "8398c3e4c3873e5796a91137270c97d8034fe96c"
+          git diff --check HEAD^ HEAD
+          git diff --stat HEAD^ HEAD
+          git diff --exit-code HEAD^ HEAD -- . ':(exclude)internal/mcp'
+          gofmt -d internal/mcp
+          test -z "$(gofmt -l internal/mcp)"
+      - name: Prove the two missing candidates and measure the original shaper
+        run: |
+          set -euo pipefail
+          git restore --source=HEAD^ --worktree -- internal/mcp/{resolve,result}.go
+          if go test ./internal/mcp -run '^TestPartialNameSearchNeedsConfirmation$' -count=1 -v > "$RUNNER_TEMP/baseline" 2>&1; then
+            cat "$RUNNER_TEMP/baseline"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/baseline"
+          test "$(grep -c 'exact name missing from candidates' "$RUNNER_TEMP/baseline")" = 2
+          go test ./internal/mcp -run '^$' -bench '^BenchmarkShapeNodePage$' -benchmem -count=3
+          git restore --source=HEAD --worktree -- internal/mcp/{resolve,result}.go
+          git diff --exit-code
+      - name: Check fixed candidate lists, decoded data, borrowed maps and allocations
+        run: |
+          go test ./internal/mcp -run '^Test(PartialNameSearchNeedsConfirmation|ShapeNestedObjects|WalkPreservesBorrowedMaps)$' -count=1 -v
+          go test ./internal/mcp -run '^$' -bench '^BenchmarkShapeNodePage$' -benchmem -count=3
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go test -race ./internal/mcp
+  guide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: n30nex/beacon-docs-contributions
+          ref: dbcee7b1688e1fa7b613b5ffcbc668ba91b79ed3
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check the guide, its lookup advice and the interactive choice link
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "6a2097c18f8eca2c5a6f1196839fea9210bfd992"
+          test "$(git diff --name-only HEAD^ HEAD)" = "docs/mcp.md"
+          git diff --check HEAD^ HEAD
+          grep -F 'Look up an observer by UUID or display name.' docs/mcp.md
+          grep -F 'Beacon tries a prefix only if no name matches.' docs/mcp.md
+          grep -F '[Asking the user](#asking-the-user)' docs/mcp.md
+          grep -Fx '## Asking the user' docs/mcp.md
+          grep -F 'onAmbiguous=ask_user' docs/mcp.md
