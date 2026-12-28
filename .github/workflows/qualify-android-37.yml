@@ -1,0 +1,70 @@
+name: check API 37 with and without the notification upgrade
+on:
+  push:
+    branches: [codex/beacon-qualification-20261228]
+    paths: [.github/workflows/qualify-android-37.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    name: Android API 37 (${{ matrix.dependencies }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        dependencies: [dev, notifications-23]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: n30nex/beacon-flutter-app
+          ref: 823e53982c9c9a6e6ac809facbb6164c61f94483
+          persist-credentials: false
+          fetch-depth: 3
+      - name: Check patch boundaries
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 823e53982c9c9a6e6ac809facbb6164c61f94483
+          test "$(git diff --name-only 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD)" = "$(printf '%s\n' android/app/build.gradle.kts android/settings.gradle.kts)"
+          git diff --check 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD
+          git diff 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD
+      - name: Apply only the locked dependency change from mobile PR 61
+        if: matrix.dependencies == 'notifications-23'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=2 https://github.com/MeshCore-Beacon/beacon-flutter-app.git fef8252d4e7eb17344276ac9851289d2841682e4
+          test "$(git rev-parse FETCH_HEAD)" = fef8252d4e7eb17344276ac9851289d2841682e4
+          git diff --binary FETCH_HEAD^ FETCH_HEAD -- pubspec.yaml pubspec.lock | git apply --index
+          grep -Fx 'version: 2.3.5+2' pubspec.yaml
+          grep -Fx '  flutter_local_notifications: ^23.0.4' pubspec.yaml
+          git diff --cached --stat
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'  # maplibre_gl compiles with --release 21
+      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+      - name: Install Android platform
+        run: sdkmanager 'platforms;android-37'
+      - run: flutter pub get --enforce-lockfile
+      - name: Verify dependency and Flutter versions
+        run: |
+          flutter --version
+          grep -A7 '^  flutter_local_notifications:' pubspec.lock
+          git diff --exit-code -- pubspec.yaml pubspec.lock
+      - run: flutter build apk --debug --no-pub
+      - name: Verify the APK and check for unchanged target and minimum SDKs
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          test -s "$apk"
+          aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/manifest"
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:)' "$RUNNER_TEMP/manifest"
+          grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/manifest"
+          grep -Fx "sdkVersion:'24'" "$RUNNER_TEMP/manifest"
+          git diff --exit-code -- pubspec.yaml pubspec.lock
