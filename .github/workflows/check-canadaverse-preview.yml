@@ -1,0 +1,63 @@
+name: verify deployed preview using the December 16 build manifest
+on:
+  push:
+    branches: [codex/beacon-qualification-20261228]
+    paths: [.github/workflows/check-canadaverse-preview.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    name: Compare public preview with the qualified web build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 6
+    steps:
+      - name: Check the public API release and client minimums
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 2 --max-time 20 --max-filesize 131072 'https://canadaverse.org/beacon-dev/api/v1/info' -o info.json
+          jq '{serverVersion, minAppVersion, minWebVersion}' info.json
+          jq -e '.serverVersion == "2.3.5" or .serverVersion == "v2.3.5"' info.json
+      - name: Retrieve the pinned web build manifest
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/n30nex/beacon-server-contributions/actions/artifacts/16966821802/zip > web.zip
+          echo 'c76577dd8dc1d18b82ea5638a942b1a0b4e77a2271b19ad361a198ddee7c9475  web.zip' | sha256sum --check
+          unzip -p web.zip artifact.json > manifest.json
+      - name: Verify the entry page and all deployed JS and CSS bytes
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re, urllib.request
+          base = 'https://canadaverse.org/beacon-dev/'
+          def fetch(path):
+              request = urllib.request.Request(base + path, headers={'Accept-Encoding':'identity', 'User-Agent':'Beacon-Preview-Check/1.0'})
+              with urllib.request.urlopen(request, timeout=15) as response:
+                  assert response.url == base + path and response.status == 200
+                  data = response.read(4_000_001)
+                  assert len(data) <= 4_000_000
+                  return data
+          html = fetch('')
+          scripts = sorted(set(re.findall(r'/beacon-dev/(assets/[-a-zA-Z_0-9.]+\.(?:js|css))',html.decode())))
+          print('Assets in the entry page:', scripts)
+          manifest = json.loads(pathlib.Path("manifest.json").read_text())
+          assert manifest["revision"] == "3e36c23543b1aec4fa586fdbe6c77f0cca0feaba"
+          assert manifest["base"] == "/beacon-dev/"
+          assets = {k:v for k,v in manifest["assets"].items() if re.fullmatch(r"assets/[-a-zA-Z_0-9.]+\.(?:css|js)", k)}
+          assert "assets/index-BNWwoR78.js" in scripts and "assets/index-BAnigVvo.css" in scripts
+          assert set(scripts) <= set(assets) and 2 <= len(assets) <= 64
+          entry_match = hashlib.sha256(html).hexdigest() == manifest["assets"]["index.html"]
+          print("Index SHA-256 match:", entry_match)
+          failures = []
+          for path, expected in sorted(assets.items()):
+              if hashlib.sha256(fetch(path)).hexdigest() != expected:
+                  failures.append(path)
+          print("Matched", len(assets)-len(failures), "of", len(assets), "CSS and JavaScript files at", manifest["revision"])
+          assert not failures, failures
+          PY
