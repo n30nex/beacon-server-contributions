@@ -1,4 +1,4 @@
-name: reproduce missing mobile picture controls on upstream dev
+name: verify native MCOimg text, display and limits
 on:
   push:
     branches: [codex/beacon-qualification-20261228]
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: n30nex/beacon-flutter-app
-          ref: e9af7e0d329c9c7d3f6deca6700b26271afa1e05
+          ref: 4c4a98d3773bf7eb31a9b2e5c004a3a3aff55750
           persist-credentials: false
           fetch-depth: 10
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -22,14 +22,17 @@ jobs:
           channel: 'stable'
           flutter-version: '3.47.5'
       - run: flutter pub get --enforce-lockfile
-      - name: Reproduce the two absent buttons
+      - name: Check public source formatting
+        id: format
         run: |
           set -euo pipefail
-          git diff --exit-code 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD -- lib
-          if flutter test --no-pub test/packets/picture_test.dart --reporter expanded > "$RUNNER_TEMP/before" 2>&1; then
-            exit 1
-          fi
-          cat "$RUNNER_TEMP/before"
-          grep -F 'View image (im3, 16×16)' "$RUNNER_TEMP/before"
-          grep -F 'View image (im4, 16×16)' "$RUNNER_TEMP/before"
-          grep -F '+1 -2:' "$RUNNER_TEMP/before"
+          git diff --check 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD
+          git diff --exit-code -- pubspec.yaml pubspec.lock
+          dart format .
+          git diff --no-color -U1 -- '*.dart'
+          git diff --exit-code --quiet
+      - run: flutter analyze --no-pub
+        if: ${{ !cancelled() && steps.format.outcome != 'skipped' }}
+      - name: Check image and packet examples
+        if: ${{ !cancelled() && steps.format.outcome != 'skipped' }}
+        run: flutter test --no-pub --reporter expanded test/packets
