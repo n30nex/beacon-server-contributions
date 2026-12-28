@@ -1,4 +1,4 @@
-name: check web subscriptions alone and with the pending live changes
+name: check web subscriptions alone and alongside all 13 open web PRs
 on:
   push:
     branches: [codex/beacon-qualification-20261228]
@@ -31,8 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm ci
-      - name: Combine the ten audit patches and live-region PR 268
+      - name: Combine the ten audit patches, live region, layout and Vite change
         if: matrix.scope == 'combined'
         run: |
           set -euo pipefail
@@ -52,8 +51,16 @@ jobs:
           apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 8c78eb1a2a901cfe42e09242c35dd0c32f7a3dc6 # 288
           apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 04988aedbc9c6f101c0536e40b9e58214c0c9288 # 290
           apply_change ctrlaltjosh/beacon-web f82c5c47e74e9885dfb9959a04f01df5ff4e8ba6 b7845190b1748053ae0c3e5c9b1784dcff4bdcca # 268
+          apply_change Bjorkan/beacon-web 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 8714489a790f2918b52231a8ab370e2250634b98 # 286
+          apply_change MeshCore-Beacon/beacon-web 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 23da259a85e13d1b8608518f320b7583608b3196 # 285
           git diff --cached --check
           git write-tree
+      - run: npm ci
+      - name: Verify the upgraded build tool and lockfile
+        if: matrix.scope == 'combined'
+        run: |
+          node -e "if (require('vite/package.json').version !== '8.4.4') process.exit(1)"
+          git diff --exit-code -- package.json package-lock.json
       - name: Prove the three regressions fail against the unmodified manager
         if: matrix.scope == 'standalone'
         run: |
