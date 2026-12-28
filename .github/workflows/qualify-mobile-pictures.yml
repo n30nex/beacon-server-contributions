@@ -9,14 +9,43 @@ permissions:
 jobs:
   mobile:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [standalone, combined]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: n30nex/beacon-flutter-app
-          ref: 4c4a98d3773bf7eb31a9b2e5c004a3a3aff55750
+          ref: ${{ matrix.scope == 'standalone' && '11b08df26eeb1a506c83e05feec27a084fe54c17' || '656881062a4d813efdea85462e186e9ed23e3a57' }}
           persist-credentials: false
           fetch-depth: 10
+      - name: Apply 10 pending flutter-app changes with pinned revisions
+        if: matrix.scope == 'combined'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "656881062a4d813efdea85462e186e9ed23e3a57"
+          git fetch --no-tags --depth=4 origin 37a7c5481825a9cca8fb401a5f2231c9039ad547 db970a223cc7a42554d2fac258f0bca4c2018257 211b275a0866843ea502ba118977abfb330f6801 86c2e02ab5b955acf2214b806361b6e2cb4465ba 13d4b1c67c70925facc951ecbcbc14ff458cf1e5 1791963ce3bdc3ca308727c2fa5f70f92f964b9f 9bf946746d21dd620d75bb04830fc800d3b68109 e3e8ee327a10060a508c3c2da5e081045f34e847 04358d4608ae87ab840f3bee8460465a2569c857 0ff21915e8e8d739b7f2d9af1e9b484606e13195
+          apply_change() {
+            echo "Checking PR $1 at $2"
+            git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 "$2" | git apply --index --3way
+          }
+          apply_change 70 37a7c5481825a9cca8fb401a5f2231c9039ad547
+          apply_change 72 db970a223cc7a42554d2fac258f0bca4c2018257
+          apply_change 74 211b275a0866843ea502ba118977abfb330f6801
+          apply_change 76 86c2e02ab5b955acf2214b806361b6e2cb4465ba
+          apply_change 78 13d4b1c67c70925facc951ecbcbc14ff458cf1e5
+          apply_change 80 1791963ce3bdc3ca308727c2fa5f70f92f964b9f
+          apply_change 83 9bf946746d21dd620d75bb04830fc800d3b68109
+          apply_change 84 e3e8ee327a10060a508c3c2da5e081045f34e847
+          apply_change 86 04358d4608ae87ab840f3bee8460465a2569c857
+          apply_change 89 0ff21915e8e8d739b7f2d9af1e9b484606e13195
+          git fetch --no-tags --depth=5 origin 11b08df26eeb1a506c83e05feec27a084fe54c17
+          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 11b08df26eeb1a506c83e05feec27a084fe54c17 | git apply --index --3way
+          git diff --cached --check
+          git diff --cached --stat
+          git write-tree
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: 'stable'
@@ -26,7 +55,7 @@ jobs:
         id: format
         run: |
           set -euo pipefail
-          git diff --check 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD
+          git diff --check --cached 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49
           git diff --exit-code -- pubspec.yaml pubspec.lock
           dart format .
           git diff --no-color -U1 -- '*.dart'
@@ -36,3 +65,54 @@ jobs:
       - name: Check image and packet examples
         if: ${{ !cancelled() && steps.format.outcome != 'skipped' }}
         run: flutter test --no-pub --reporter expanded test/packets
+      - name: Run the complete suite with opt-in screens
+        env:
+          TZ: UTC
+          BEACON_PREVIEW: '1'
+          BEACON_PREVIEW_DIR: ${{ runner.temp }}/screens
+        run: |
+          set -euo pipefail
+          mkdir -p "$BEACON_PREVIEW_DIR"
+          flutter test --no-pub --reporter expanded
+          test "$(find "$BEACON_PREVIEW_DIR" -name '*.png' | wc -l)" = 32
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: n30nex/beacon-flutter-app
+          ref: 11b08df26eeb1a506c83e05feec27a084fe54c17
+          persist-credentials: false
+          fetch-depth: 10
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'  # maplibre_gl compiles with --release 21
+      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+      - name: Install Android platform
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          if [ ! -f "$sdk/platforms/android-37.0/android.jar" ]; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0'
+          fi
+          test -s "$sdk/platforms/android-37.0/android.jar"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --debug --no-pub
+      - name: Verify the APK and check for unchanged target and minimum SDKs
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          test -s "$apk"
+          aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/manifest"
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:)' "$RUNNER_TEMP/manifest"
+          grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/manifest"
+          grep -Fx "sdkVersion:'24'" "$RUNNER_TEMP/manifest"
+          git diff --exit-code -- pubspec.yaml pubspec.lock
