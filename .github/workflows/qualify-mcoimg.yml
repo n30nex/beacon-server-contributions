@@ -1,4 +1,4 @@
-name: check the opt-in image fixtures on upstream web
+name: check MCOimg source isolation and attribution
 on:
   push:
     branches: [codex/beacon-qualification-20261228]
@@ -14,26 +14,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: n30nex/beacon-web-contributions
-          ref: adf8aea75e9cf570fc7be03a56053e186991e0a8
+          ref: 0758479d7416b1361f26d1447a6106f9234fa0a3
           persist-credentials: false
           fetch-depth: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci
-      - name: Reproduce missing channel, packet and settings controls
-        run: |
-          set -euo pipefail
-          git diff --exit-code 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba HEAD -- src
-          if npm test -- tests/features/channels/MessagePanel.test.tsx tests/features/packets/payload-renderers.test.tsx tests/components/AppShell.test.tsx --reporter=json --outputFile="$RUNNER_TEMP/before.json"; then
-            echo "Expected four new tests to fail on the base revision"
-            exit 1
-          fi
-          node - "$RUNNER_TEMP/before.json" <<'JS'
-          const report = require(process.argv[2]);
-          const failed = report.testResults.flatMap(r => r.assertionResults).filter(x => x.status === "failed");
-          console.log(report.numPassedTests, 'baseline checks passed');
-          for (const x of failed) console.log(x.title, x.failureMessages[0].slice(0, 180));
-          const expected = ['keeps a channel picture', 'offers a collapsed image for GROUP_TEXT', 'offers a collapsed image for TEXT_MESSAGE', 'makes automatic picture display'];
-          if (failed.length !== expected.length || !expected.every(name => failed.some(x => x.title.startsWith(name)))) process.exit(1);
-          JS
+      - run: npm run build
+      - run: npm run lint
+        if: always()
+      - run: cmp public/mcoimg-licenses.txt dist/mcoimg-licenses.txt
