@@ -18,9 +18,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: n30nex/beacon-flutter-app
-          ref: ${{ matrix.scope == 'standalone' && '11b08df26eeb1a506c83e05feec27a084fe54c17' || '656881062a4d813efdea85462e186e9ed23e3a57' }}
+          ref: ${{ matrix.scope == 'standalone' && '4ebdce6ba98ee23ce0d029d6e76f4b64608eb8bd' || '656881062a4d813efdea85462e186e9ed23e3a57' }}
           persist-credentials: false
           fetch-depth: 10
+      - name: Confirm identical APK sources after test formatting
+        if: matrix.scope == 'standalone'
+        run: |
+          set -euo pipefail
+          test "$(git diff --name-only 11b08df26eeb1a506c83e05feec27a084fe54c17 HEAD)" = "test/packets/picture_grid_test.dart"
       - name: Apply 10 pending flutter-app changes with pinned revisions
         if: matrix.scope == 'combined'
         run: |
@@ -41,8 +46,8 @@ jobs:
           apply_change 84 e3e8ee327a10060a508c3c2da5e081045f34e847
           apply_change 86 04358d4608ae87ab840f3bee8460465a2569c857
           apply_change 89 0ff21915e8e8d739b7f2d9af1e9b484606e13195
-          git fetch --no-tags --depth=5 origin 11b08df26eeb1a506c83e05feec27a084fe54c17
-          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 11b08df26eeb1a506c83e05feec27a084fe54c17 | git apply --index --3way
+          git fetch --no-tags --depth=5 origin 4ebdce6ba98ee23ce0d029d6e76f4b64608eb8bd
+          git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 4ebdce6ba98ee23ce0d029d6e76f4b64608eb8bd | git apply --index --3way
           git diff --cached --check
           git diff --cached --stat
           git write-tree
@@ -75,44 +80,3 @@ jobs:
           mkdir -p "$BEACON_PREVIEW_DIR"
           flutter test --no-pub --reporter expanded
           test "$(find "$BEACON_PREVIEW_DIR" -name '*.png' | wc -l)" = 32
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: n30nex/beacon-flutter-app
-          ref: 11b08df26eeb1a506c83e05feec27a084fe54c17
-          persist-credentials: false
-          fetch-depth: 10
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: 'temurin'
-          java-version: '21'  # maplibre_gl compiles with --release 21
-      # Keep in step with REQUIRED_FLUTTER_VERSION in Build.sh
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: 'stable'
-          flutter-version: '3.47.5'
-      - name: Install Android platform
-        run: |
-          set -euo pipefail
-          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
-          if [ ! -f "$sdk/platforms/android-37.0/android.jar" ]; then
-            "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0'
-          fi
-          test -s "$sdk/platforms/android-37.0/android.jar"
-      - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --debug --no-pub
-      - name: Verify the APK and check for unchanged target and minimum SDKs
-        run: |
-          set -euo pipefail
-          apk=build/app/outputs/flutter-apk/app-debug.apk
-          test -s "$apk"
-          aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
-          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/manifest"
-          grep -E '^(package:|sdkVersion:|targetSdkVersion:)' "$RUNNER_TEMP/manifest"
-          grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/manifest"
-          grep -Fx "sdkVersion:'24'" "$RUNNER_TEMP/manifest"
-          git diff --exit-code -- pubspec.yaml pubspec.lock
