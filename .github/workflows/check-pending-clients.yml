@@ -1,0 +1,101 @@
+name: verify mobile cache, map and relay changes together
+on:
+  push:
+    branches: [codex/beacon-qualification-20261228]
+    paths: [.github/workflows/check-pending-clients.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  relay:
+    name: Relay integration and race tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: n30nex/beacon-push
+          ref: a173c075f2442bb258b72bced594a8d88fe6ddaa
+          persist-credentials: false
+          fetch-depth: 5
+      - name: Apply 8 pending push changes with pinned revisions
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "a173c075f2442bb258b72bced594a8d88fe6ddaa"
+          git fetch --no-tags --depth=4 origin 902f4face2e75462627670d433dedf19dc3b9104 18ace303e6a9abf2597e5b82f4dafc8457ee5381 2a967817f80780c06ad24c8764d8e99840e29edc 6a83a49ac052cc27584021ded0d2f1f98e070129 7b881a8da804d7fd1fd6d70184a6c7fefe7a4d73 8393ff441577abc236e386a4900d7da27368a9dd 2a1699d2e1ffaf578dd1d8057b4a763907c792ac 3bdf7425a760c864667120d79fa416a9de04102a
+          apply_change() {
+            echo "Checking PR $1 at $2"
+            git diff --binary a173c075f2442bb258b72bced594a8d88fe6ddaa "$2" | git apply --index --3way
+          }
+          apply_change 4 902f4face2e75462627670d433dedf19dc3b9104
+          apply_change 6 18ace303e6a9abf2597e5b82f4dafc8457ee5381
+          apply_change 8 2a967817f80780c06ad24c8764d8e99840e29edc
+          apply_change 10 6a83a49ac052cc27584021ded0d2f1f98e070129
+          apply_change 12 7b881a8da804d7fd1fd6d70184a6c7fefe7a4d73
+          apply_change 14 8393ff441577abc236e386a4900d7da27368a9dd
+          apply_change 16 2a1699d2e1ffaf578dd1d8057b4a763907c792ac
+          apply_change 18 3bdf7425a760c864667120d79fa416a9de04102a
+          git diff --cached --check
+          git diff --cached --stat
+          git write-tree
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: git diff --exit-code HEAD -- go.mod go.sum
+      - run: test -z "$(gofmt -l .)"
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+  mobile:
+    name: Flutter integration on the notifications 23 upgrade
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: n30nex/beacon-flutter-app
+          ref: 656881062a4d813efdea85462e186e9ed23e3a57
+          persist-credentials: false
+          fetch-depth: 5
+      - name: Apply 10 pending flutter-app changes with pinned revisions
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "656881062a4d813efdea85462e186e9ed23e3a57"
+          git fetch --no-tags --depth=4 origin 37a7c5481825a9cca8fb401a5f2231c9039ad547 db970a223cc7a42554d2fac258f0bca4c2018257 211b275a0866843ea502ba118977abfb330f6801 86c2e02ab5b955acf2214b806361b6e2cb4465ba 13d4b1c67c70925facc951ecbcbc14ff458cf1e5 1791963ce3bdc3ca308727c2fa5f70f92f964b9f 9bf946746d21dd620d75bb04830fc800d3b68109 e3e8ee327a10060a508c3c2da5e081045f34e847 04358d4608ae87ab840f3bee8460465a2569c857 0ff21915e8e8d739b7f2d9af1e9b484606e13195
+          apply_change() {
+            echo "Checking PR $1 at $2"
+            git diff --binary 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 "$2" | git apply --index --3way
+          }
+          apply_change 70 37a7c5481825a9cca8fb401a5f2231c9039ad547
+          apply_change 72 db970a223cc7a42554d2fac258f0bca4c2018257
+          apply_change 74 211b275a0866843ea502ba118977abfb330f6801
+          apply_change 76 86c2e02ab5b955acf2214b806361b6e2cb4465ba
+          apply_change 78 13d4b1c67c70925facc951ecbcbc14ff458cf1e5
+          apply_change 80 1791963ce3bdc3ca308727c2fa5f70f92f964b9f
+          apply_change 83 9bf946746d21dd620d75bb04830fc800d3b68109
+          apply_change 84 e3e8ee327a10060a508c3c2da5e081045f34e847
+          apply_change 86 04358d4608ae87ab840f3bee8460465a2569c857
+          apply_change 89 0ff21915e8e8d739b7f2d9af1e9b484606e13195
+          git diff --cached --check
+          git diff --cached --stat
+          git write-tree
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+      - run: git diff --exit-code HEAD -- pubspec.yaml pubspec.lock
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --no-pub
+      - name: Run Flutter tests including all opt-in fixture screens
+        env:
+          BEACON_PREVIEW: '1'
+          BEACON_PREVIEW_DIR: ${{ runner.temp }}/screens
+          TZ: UTC
+        run: |
+          set -euo pipefail
+          mkdir -p "$BEACON_PREVIEW_DIR"
+          flutter test --no-pub --reporter expanded
+          test "$(find "$BEACON_PREVIEW_DIR" -name '*.png' | wc -l)" -eq 32
+          git diff --exit-code HEAD -- pubspec.yaml pubspec.lock
