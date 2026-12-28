@@ -116,28 +116,39 @@ func shape(raw json.RawMessage, detailed bool) (shaped, error) {
 		return shaped{}, &callError{Code: codeInternal, Message: "The server returned data that could not be read."}
 	}
 	s := shaped{}
-	s.value = s.walk("", v, detailed)
+	s.value = s.walkValue("", v, detailed, true)
 	return s, nil
 }
 
 func (s *shaped) walk(key string, v any, detailed bool) any {
+	return s.walkValue(key, v, detailed, false)
+}
+
+// Only shape owns a fresh decode. Other callers can retain the original maps.
+func (s *shaped) walkValue(key string, v any, detailed, owned bool) any {
 	switch x := v.(type) {
 	case map[string]any:
-		out := make(map[string]any, len(x))
+		out := x
+		if !owned {
+			out = make(map[string]any, len(x))
+		}
 		for k, child := range x {
 			if !detailed && (conciseDrop[k] || child == nil && k != "items" && k != "hasMore") {
+				if owned {
+					delete(out, k)
+				}
 				continue
 			}
 			if k == "metadata" || k == "statusMetadata" || k == "parsedPayload" {
 				out[k] = s.walkOpaque(child, detailed)
 			} else {
-				out[k] = s.walk(k, child, detailed)
+				out[k] = s.walkValue(k, child, detailed, owned)
 			}
 		}
 		return out
 	case []any:
 		for i := range x {
-			x[i] = s.walk(key, x[i], detailed)
+			x[i] = s.walkValue(key, x[i], detailed, owned)
 		}
 		return x
 	case string:

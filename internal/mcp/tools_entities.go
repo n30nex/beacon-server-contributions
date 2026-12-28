@@ -107,7 +107,7 @@ func (s *service) packetLinks(hash string) map[string]any {
 
 func entityTools() []*tool {
 	return []*tool{
-		newTool("beacon_find_entity", "Find a node or observer", "Find nodes/observers by name, UUID or key; return up to five candidates per kind.",
+		newTool("beacon_find_entity", "Find a node or observer", "Find nodes or observers by name or UUID, up to five of each. Only nodes accept public keys.",
 			func(ctx context.Context, s *service, a *findEntityInput) (*envelope, error) {
 				q, scope := url.Values{}, map[string]any{"query": a.Query}
 				if err := area(a.IATA, a.Region, q, scope); err != nil {

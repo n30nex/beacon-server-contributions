@@ -78,7 +78,7 @@ type compareObserversInput struct {
 type findEntityInput struct {
 	IATA   string `json:"iata,omitempty" jsonschema:"Comma-separated IATAs."`
 	Region string `json:"region,omitempty" jsonschema:"Region slug."`
-	Query  string `json:"query" jsonschema:"Name (partial is fine), UUID, or public key or key prefix of at least 6 hex characters. Area filters narrow name/key lookup; UUID lookup is global."`
+	Query  string `json:"query" jsonschema:"Full or partial name or UUID. Nodes also accept a full public key or a hex prefix of at least 6 characters. Area filters narrow name and key searches. UUIDs are global."`
 	Kind   string `json:"kind,omitempty" jsonschema:"What to look for. Default any."`
 }
 

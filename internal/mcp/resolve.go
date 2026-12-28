@@ -137,10 +137,7 @@ func pickPage(kind, ref string, found []map[string]any, hasMore bool, nameKey st
 		return nil, nil, &callError{Code: codeInternal, Message: "Entity search reported more matches but returned no candidates; narrow the query or retry."}
 	}
 	chosen := -1
-	if hasMore {
-		// An unseen page may contain another exact match. Do not silently
-		// resolve a broad name or hash to the one visible exact candidate.
-	} else if len(found) == 1 {
+	if len(found) == 1 {
 		chosen = 0
 	} else {
 		for i, m := range found {
@@ -153,7 +150,8 @@ func pickPage(kind, ref string, found []map[string]any, hasMore bool, nameKey st
 			}
 		}
 	}
-	if chosen >= 0 {
+	// An unseen page could contain another exact match.
+	if chosen >= 0 && !hasMore {
 		id, _ := found[chosen]["id"].(string)
 		name, _ := found[chosen][nameKey].(string)
 		if uuidSpec.MatchString(id) {
@@ -164,6 +162,10 @@ func pickPage(kind, ref string, found []map[string]any, hasMore bool, nameKey st
 	for i, m := range found {
 		if i == maxCandidates {
 			break
+		}
+		// Keep the visible exact match even if it falls outside the candidate limit.
+		if i == maxCandidates-1 && chosen >= maxCandidates {
+			m = found[chosen]
 		}
 		c := brief(m)
 		id, _ := c["id"].(string)
