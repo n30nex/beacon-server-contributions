@@ -14,31 +14,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dependencies: [dev, notifications-23]
+        include:
+          - dependencies: dev
+            revision: 823e53982c9c9a6e6ac809facbb6164c61f94483
+          - dependencies: notifications-23
+            revision: 656881062a4d813efdea85462e186e9ed23e3a57
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: n30nex/beacon-flutter-app
-          ref: 823e53982c9c9a6e6ac809facbb6164c61f94483
+          ref: ${{ matrix.revision }}
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 4
       - name: Check patch boundaries
+        env:
+          REVISION: ${{ matrix.revision }}
+          VARIANT: ${{ matrix.dependencies }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 823e53982c9c9a6e6ac809facbb6164c61f94483
-          test "$(git diff --name-only 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD)" = "$(printf '%s\n' android/app/build.gradle.kts android/settings.gradle.kts)"
+          test "$(git rev-parse HEAD)" = "$REVISION"
           git diff --check 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD
-          git diff 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD
-      - name: Apply only the locked dependency change from mobile PR 61
-        if: matrix.dependencies == 'notifications-23'
-        run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=2 https://github.com/MeshCore-Beacon/beacon-flutter-app.git fef8252d4e7eb17344276ac9851289d2841682e4
-          test "$(git rev-parse FETCH_HEAD)" = fef8252d4e7eb17344276ac9851289d2841682e4
-          git diff --binary FETCH_HEAD^ FETCH_HEAD -- pubspec.yaml pubspec.lock | git apply --index
+          test "$(git diff --name-only 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 823e53982c9c9a6e6ac809facbb6164c61f94483)" = "$(printf '%s\n' android/app/build.gradle.kts android/settings.gradle.kts)"
+          if [ "$VARIANT" = "notifications-23" ]; then
+            test "$(git diff --name-only 823e53982c9c9a6e6ac809facbb6164c61f94483 HEAD)" = "$(printf '%s\n' pubspec.lock pubspec.yaml)"
+            grep -Fx '  flutter_local_notifications: ^23.0.4' pubspec.yaml
+          else
+            grep -Fx '  flutter_local_notifications: ^22.3.3' pubspec.yaml
+          fi
           grep -Fx 'version: 2.3.5+2' pubspec.yaml
-          grep -Fx '  flutter_local_notifications: ^23.0.4' pubspec.yaml
-          git diff --cached --stat
+          git diff --stat 3fd4a854d7bb1963f9a7d9d3aa17e8c7147cac49 HEAD
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
@@ -57,29 +61,15 @@ jobs:
             "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0'
           fi
           test -s "$sdk/platforms/android-37.0/android.jar"
-      - name: Retain Flutter 3.47.5's pinned test_api while testing PR 61
-        if: matrix.dependencies == 'notifications-23'
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import subprocess, re
-          p = Path('pubspec.lock')
-          locked = p.read_text()
-          original = subprocess.check_output(['git','show','HEAD:pubspec.lock'], text=True)
-          section = re.compile(r'^  test_api:\n(?:    .*\n)+', re.M)
-          base = section.search(original).group()
-          assert 'version: "0.7.12"' in base and 'version: "0.7.14"' in section.search(locked).group()
-          p.write_text(section.sub(lambda _: base, locked))
-          PY
-          git add pubspec.lock
-          git diff --cached --stat
       - run: flutter pub get --enforce-lockfile
       - name: Verify dependency and Flutter versions
         run: |
           flutter --version
           grep -A7 '^  flutter_local_notifications:' pubspec.lock
           git diff --exit-code -- pubspec.yaml pubspec.lock
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub --reporter expanded
       - run: flutter build apk --debug --no-pub
       - name: Verify the APK and check for unchanged target and minimum SDKs
         run: |
