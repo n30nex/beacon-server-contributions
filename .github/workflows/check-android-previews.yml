@@ -1,0 +1,63 @@
+name: render opt-in Flutter previews with both notification versions
+on:
+  push:
+    branches: [codex/beacon-qualification-20261228]
+    paths: [.github/workflows/check-android-previews.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    name: Render and compare Flutter preview fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: n30nex/beacon-flutter-app
+          ref: 656881062a4d813efdea85462e186e9ed23e3a57
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+      - name: Run all opt-in previews, keeping PNGs on this runner
+        env:
+          BEACON_PREVIEW: '1'
+          TZ: UTC
+        run: |
+          set -euo pipefail
+          render_variant() {
+            git switch --detach "$1"
+            test "$(git rev-parse HEAD)" = "$1"
+            flutter pub get --enforce-lockfile
+            git diff --exit-code -- pubspec.yaml pubspec.lock
+            export BEACON_PREVIEW_DIR="$RUNNER_TEMP/$2"
+            mkdir -p "$BEACON_PREVIEW_DIR"
+            flutter test --no-pub test/previews --reporter expanded | tee "$RUNNER_TEMP/$2.log"
+            grep -F '+32: All tests passed!' "$RUNNER_TEMP/$2.log"
+          }
+          render_variant 823e53982c9c9a6e6ac809facbb6164c61f94483 current
+          render_variant 656881062a4d813efdea85462e186e9ed23e3a57 upgrade
+      - name: Compare generated screens within the same toolchain
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, pathlib, struct
+          def screens(folder):
+              result = {}
+              for p in (pathlib.Path(os.environ['RUNNER_TEMP']) / folder).glob('*.png'):
+                  b = p.read_bytes()
+                  assert b[:8] == b'\x89PNG\r\n\x1a\n' and b[-8:-4] == b'IEND'
+                  size = struct.unpack_from('>II', b, 16)
+                  assert min(size) > 0
+                  result[p.name] = size, hashlib.sha256(b).hexdigest()
+              print(folder, len(result), 'valid PNG files')
+              return result
+          current, upgrade = screens('current'), screens('upgrade')
+          assert current and current.keys() == upgrade.keys()
+          for name in sorted(current):
+              assert current[name][0] == upgrade[name][0], name
+              print(name, current[name][0], 'identical' if current[name] == upgrade[name] else 'differs')
+          print(sum(current[n] == upgrade[n] for n in current), 'byte-identical screens out of', len(current))
+          PY
