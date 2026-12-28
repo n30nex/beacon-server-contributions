@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: n30nex/beacon-web-contributions
-          ref: c94ee31ce13cf85b7543dfd5735611feb2b0195f
+          ref: 0ee1d761407e1c4a6ceda532c9afecb63034d831
           persist-credentials: false
           fetch-depth: 10
       - uses: actions/setup-node@v4
@@ -22,13 +22,14 @@ jobs:
           node-version: 24
       - name: Confirm the pinned revision and check each change
         run: |
-          test "$(git rev-parse HEAD)" = c94ee31ce13cf85b7543dfd5735611feb2b0195f
+          test "$(git rev-parse HEAD)" = 0ee1d761407e1c4a6ceda532c9afecb63034d831
           git diff --check 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba HEAD
-      - run: npm ci
+      - id: install
+        run: npm ci
       - name: Verify pictures, plain text and interaction
         run: npm test -- tests/features/channels/MessagePanel.test.tsx tests/features/packets/payload-renderers.test.tsx tests/components/AppShell.test.tsx tests/lib/mcoimg.test.ts tests/components/PictureText.test.tsx
       - run: npm run build
-        if: always()
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: cmp public/mcoimg-licenses.txt dist/mcoimg-licenses.txt
       - run: npm run lint
-        if: always()
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
