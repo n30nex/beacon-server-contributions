@@ -1,0 +1,473 @@
+name: verify balanced PostgreSQL suites on the pinned 21-patch server tree
+on:
+  push:
+    branches: [codex/beacon-qualification-20261228]
+    paths: [.github/workflows/check-balanced-postgres.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    name: PostgreSQL 16 group ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2, 3]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-fixture-${{ github.run_id }}
+          POSTGRES_DB: postgres
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: n30nex/beacon-server-contributions
+          ref: 831218f613a4e274c7e9b4978c793652a7d808df
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = 831218f613a4e274c7e9b4978c793652a7d808df
+      - name: Apply remaining independent patches and verify combined tree
+        run: |
+          set -eo pipefail
+          git fetch --no-tags --depth=3 origin 55d0c38d7f2eff068f075137177797902f116486 a7b67250166f40a30be207999c6bff8fa7ddbf6c f46ba306e996325151021e86ab4b372c27690a95 4dfcfac0d238ab70df10d54559281ca374441e6a daec98fe3efcaee68688524fce19649e2d5404e1 2ea69c4518eca95a85b259262240fcc2f9bca31e ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 575b2f252544d5d48e7b29100015ffe28f92ccce 335d746f5e3e2de8f58289358dbee36139a7d05c 13cf794eaff3ee2bea5730ed27958d364e31ce22 4f26f1a0b926a253f7720f3174168e6986dedeee 0053001de1ca97ca64ba6b8987684b2c37851187 c89db2edaffc61969f79fd37942d42e2c897c4e2 7629873884f2fdfb631c41e50e56bf51703cabb6 043e17872b02085b92d95736f1ebb5b674f65d84 8941952fc00df5001fb5ec53b54745a369474fcb 5a20e9a868ecb8313e3201f0b27986d9c4c3917b 14376b7eba9774fb22e08565efda84436c1832fa 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 55d0c38d7f2eff068f075137177797902f116486 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f a7b67250166f40a30be207999c6bff8fa7ddbf6c | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f f46ba306e996325151021e86ab4b372c27690a95 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4dfcfac0d238ab70df10d54559281ca374441e6a | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f daec98fe3efcaee68688524fce19649e2d5404e1 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 2ea69c4518eca95a85b259262240fcc2f9bca31e | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f ed03a2d3e4a3b1cc729ae8e559c4d151b9b9f523 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 575b2f252544d5d48e7b29100015ffe28f92ccce | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 335d746f5e3e2de8f58289358dbee36139a7d05c | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 13cf794eaff3ee2bea5730ed27958d364e31ce22 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 4f26f1a0b926a253f7720f3174168e6986dedeee | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 0053001de1ca97ca64ba6b8987684b2c37851187 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f c89db2edaffc61969f79fd37942d42e2c897c4e2 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 7629873884f2fdfb631c41e50e56bf51703cabb6 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 043e17872b02085b92d95736f1ebb5b674f65d84 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 8941952fc00df5001fb5ec53b54745a369474fcb | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 5a20e9a868ecb8313e3201f0b27986d9c4c3917b | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 14376b7eba9774fb22e08565efda84436c1832fa | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f 12a2d655a4dcf36c4cfba058dc5735bdbf32c966 | git apply --index --3way
+          git diff --binary d4d5d3b327f399ef2fc76b318d249c697ea8168f e94faa5bdc633941f3ac5fa6bfd96c60a315a5e5 | git apply --index --3way
+          test "$(git write-tree)" = f243780a90eece22cfaaafc9d21525d86f2b81ae
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Select a disjoint group from the 371-test manifest
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          set -euo pipefail
+          # From run 50452067509. Assign longest tests first to the lightest group.
+          cat > "$RUNNER_TEMP/manifest" <<'TESTS'
+          1 TestAccountsPostgres
+          1 TestAddChannelMessageIATAPostgres
+          0 TestAdminStopReportRacesElectionPostgres
+          1 TestAdminStopReportSurvivesTransientFailurePostgres
+          1 TestAdvertsWaitForPayloadTypeBackfillPostgres
+          2 TestAlertApplySkipsEditedRulesPostgres
+          1 TestAlertBackOnlineNeedsEnabledGoneQuietPostgres
+          0 TestAlertChannelsOffFinishTheRowPostgres
+          0 TestAlertChannelsPostgres
+          2 TestAlertChannelsRetryOnlyWhatFailedPostgres
+          1 TestAlertClockBreachBetweenPassesPostgres
+          3 TestAlertClockNeedsConsecutiveAdvertsPostgres
+          2 TestAlertEmailDeliveryPostgres
+          0 TestAlertEmailGroupsAreNotSplitPostgres
+          2 TestAlertEmailStaysPendingUntilSentPostgres
+          0 TestAlertEvaluationCursorPostgres
+          0 TestAlertEvaluationGuardPostgres
+          1 TestAlertEvaluationPassPostgres
+          1 TestAlertMailWaitsForTheFinishedPassPostgres
+          1 TestAlertObserverThatIsAlsoANodePostgres
+          1 TestAlertOutboxChannelMigrationPostgres
+          1 TestAlertOutboxRetriesThenDropsPostgres
+          3 TestAlertPolledNeedsACurrentSourcePostgres
+          3 TestAlertPushDeliveryPostgres
+          3 TestAlertPushFailureNeverDropsUnsentMailPostgres
+          1 TestAlertPushPerDevicePostgres
+          2 TestAlertPushQuotaHoldNeverHoldsMailPostgres
+          2 TestAlertPushRateLimitHoldsWithoutAttemptsPostgres
+          3 TestAlertPushSlowRelayDeliversEverythingPostgres
+          3 TestAlertRebootBeyondTwelveReadingsPostgres
+          0 TestAlertRulesPostgres
+          1 TestAlertRulesRaceWithAtlasWritePostgres
+          0 TestAlertSendGuardPostgres
+          1 TestAlertTelemetryStopsWhenPollingIsOffPostgres
+          2 TestAlertTelemetryWithoutAssignmentPostgres
+          2 TestAlertValuelessNoticesSendNullPostgres
+          2 TestAPIStoreHopStatementsUnnamedPostgres
+          2 TestApplyAndRecordIsAtomicPostgres
+          3 TestApplyMigrationRecoversInvalidIndexPostgres
+          2 TestAssigneeTrustedReadingBoundedPostgres
+          3 TestBigintCursorsPostgres
+          1 TestChannelCursorPostgres
+          0 TestChannelHashOnlyRehearPostgres
+          1 TestChannelMessageCountPostgres
+          3 TestChannelMessagesByIATAsMatchesLegacyPostgres
+          1 TestChannelMessageScopesPostgres
+          1 TestChannelMessagesZeroHitRegionPostgres
+          1 TestChannelRegionScopingPostgres
+          0 TestCleanupKeepsDenseRanksAndStatusPostgres
+          3 TestClockDriftKeepsSixteenPostgres
+          2 TestClockDriftPagePostgres
+          3 TestClockDriftWideValuesPostgres
+          1 TestCmiBackfillRetries23503Postgres
+          2 TestCmiFirstVerificationPostgres
+          3 TestCmiInitAndBackfillPostgres
+          3 TestCmiMessageRangeReconcilePostgres
+          2 TestCmiMigrationsIndexSetPostgres
+          2 TestCmiObservationRangeReconcilePostgres
+          2 TestCmiSeedAndAddRacePostgres
+          2 TestCmiTrustLifecyclePostgres
+          3 TestCorroborateReadingsPostgres
+          1 TestCorroborateReadingsReachesEveryReadingPostgres
+          0 TestCorroborateReadingsUncountedFirstPostgres
+          0 TestCrossingsAndReachPostgres
+          2 TestDBStatementsNoExtensionPostgres
+          0 TestDBStatementsPostgres
+          2 TestDeleteExpiredRoutesPostgres
+          3 TestDeleteGraceRoutesSlicePostgres
+          1 TestDeleteOldPacketsBatchesPostgres
+          2 TestDeleteOldPacketsSkipsLockedPostgres
+          3 TestDeleteUserNewTargetNoDeadlockPostgres
+          0 TestDeletingRequestHasIndexedReverseReferencePostgres
+          3 TestDeviceTokenMovesAcrossUsersPostgres
+          1 TestDeviceTokenSimultaneousRegistrationsPostgres
+          0 TestEmailChangeAfterDisablePostgres
+          3 TestEmptyRegionListFiltersPostgres
+          0 TestFillAnalyzeFailureIsIgnoredPostgres
+          0 TestFillAnalyzeOnlyNeverAnalyzedPostgres
+          0 TestFillPacketSitesSliceIdempotentPostgres
+          3 TestFillPacketSitesSliceRetries23503Postgres
+          2 TestFillSessionsPlanCustomPostgres
+          3 TestGlobalHopBranchesMatchTodayPostgres
+          0 TestGraceWatermarkHeldByLockedRowPostgres
+          0 TestHygieneIndexSetPostgres
+          1 TestHygieneReadersAfterIndexDropsPostgres
+          0 TestIndexHealthBaselineOnReindexPostgres
+          1 TestIndexHealthPacketSitesFreshBaselinePostgres
+          0 TestInsertChannelMessageSeedFallbackPostgres
+          0 TestInsertChannelMessageSeedsSitesPostgres
+          3 TestInsertObservationMaintainsPacketSitesPostgres
+          0 TestInsertObservationResendWritesNothingPostgres
+          1 TestInsertObservationSiteFallbackPostgres
+          3 TestKnownRoutePaginationTiesPostgres
+          0 TestKnownRoutesByIATAsBoundedPostgres
+          0 TestKnownRoutesByIATAsMatchMergePostgres
+          2 TestKnownRoutesColumnsPostgres
+          3 TestKnownRoutesCursorTiesPostgres
+          1 TestKnownRoutesHopStatementsStayCustomPostgres
+          3 TestKnownRoutesIndexSetPostgres
+          1 TestKnownRoutesUnanalyzedRegionPostgres
+          2 TestListKnownRoutesMatchesLegacyPostgres
+          3 TestListKnownRoutesPostgres
+          3 TestListLatestNodeReadingsPostgres
+          3 TestListNodesPostgres
+          0 TestListNodesSortedPostgres
+          0 TestListPacketsBeforeObservationPostgres
+          1 TestListPacketsGlobalMatchesLegacyPostgres
+          3 TestListPacketsWindowInvertedRowsPostgres
+          0 TestListPollingObserversPostgres
+          1 TestListRegionsMatchesDetailPostgres
+          2 TestLocalAssignmentDoesNotPreemptRequestPostgres
+          0 TestMeshMapperCataloguePostgres
+          3 TestMeshMapperRegionsPostgres
+          2 TestMeshMapperRepeatersPostgres
+          2 TestMeshMapperZoneBoundariesPostgres
+          2 TestNodeActivityMatchesRawPostgres
+          0 TestNodeLocationResetPostgres
+          3 TestNodeObservationPagesPostgres
+          2 TestNodePollAccessReadPostgres
+          1 TestNodePollerForeignPostgres
+          3 TestNodePollerLocalPostgres
+          1 TestNodePollerPostgres
+          3 TestNodePollerReadIsOneSnapshotPostgres
+          0 TestNodePollingPostgres
+          1 TestNodeReadersAfterIndexDropsPostgres
+          1 TestNodeReadingsKeepTheMethodPostgres
+          2 TestNodeReadingsPostgres
+          1 TestNodesLegacyCursorMatchesTodayPostgres
+          0 TestNodesPageCursorTiesPostgres
+          2 TestObservationSignalFillPostgres
+          2 TestObservationSignalFillRacePostgres
+          2 TestObservationSignalNullAndZeroPostgres
+          3 TestObservationsIndexSetPostgres
+          0 TestObserverActivityLiveCountsMatchRawPostgres
+          3 TestObserverActivityRollupBacklogPostgres
+          2 TestObserverActivityUnrolledTailPostgres
+          2 TestObserverAdvertsPartialIndexPostgres
+          0 TestObserverAdvertsPostgres
+          1 TestObserverBrokerSignalPostgres
+          1 TestObserverBrokersLastThirtyDaysPostgres
+          0 TestObserverChannelReadersAfterIndexDropsPostgres
+          2 TestObserverComparisonMatchesTodayPostgres
+          1 TestObserverComparisonPostgres
+          1 TestObserverDirectoryExactSlicePostgres
+          0 TestObserverDirectoryFiltersAndCoveragePostgres
+          1 TestObserverDirectoryLiveCountsMatchRawPostgres
+          0 TestObserverDirectoryMixedHistoryPostgres
+          3 TestObserverDirectoryPagesPostgres
+          2 TestObserverDirectoryRawStartupAndZeroPostgres
+          2 TestObserverLastIATAPostgres
+          0 TestObserverMetricsPostgres
+          2 TestObserverPartialStatusPostgres
+          0 TestObserverRetentionPostgres
+          0 TestObserversLegacyCursorMatchesTodayPostgres
+          1 TestObserversNextCursorFromLastSeenPostgres
+          1 TestOfflineKeepsCredentialStopsPostgres
+          1 TestOpenPoolsSettingsPostgres
+          3 TestOperatorDeleteNewRequestPostgres
+          3 TestOwnersApprovalReadErrorFailsAnswerPostgres
+          3 TestOwnersLatestReadingBoundedPostgres
+          1 TestOwnersOfferSkipsWithdrawnTargetsPostgres
+          2 TestOwnersPasswordFromOneSnapshotPostgres
+          3 TestPacedBackfillSlicesPostgres
+          3 TestPacketBrokersPostgres
+          1 TestPacketCleanupRollupHandoffPostgres
+          1 TestPacketEndpointRolesPostgres
+          3 TestPacketEndpointsResolveLivePostgres
+          2 TestPacketObservationCountPostgres
+          3 TestPacketsBySitesBoundedPostgres
+          3 TestPacketsBySitesCursorTiesPostgres
+          0 TestPacketsBySitesFallbackKeepsPageCursorPostgres
+          1 TestPacketsBySitesFarWindowPostgres
+          2 TestPacketsBySitesManyBogusSitesPostgres
+          2 TestPacketsBySitesMatchesLegacyPostgres
+          3 TestPacketsBySitesMatchesTruthPostgres
+          0 TestPacketsBySitesSaturatedPagesFullPostgres
+          0 TestPacketsDomainChecksPostgres
+          0 TestPacketsGlobalCursorTiesPostgres
+          2 TestPacketSitesAuditPostgres
+          3 TestPacketSitesAuditSamplesRowsPostgres
+          1 TestPacketSitesAuditTakesNewestHearingPostgres
+          1 TestPacketSitesBackfillResumesAcrossGapsPostgres
+          2 TestPacketSitesBackfillSlicesSparseIDsPostgres
+          1 TestPacketSitesFirstVerificationPostgres
+          1 TestPacketSitesInitAndBackfillPostgres
+          1 TestPacketSitesMigrationsIndexSetPostgres
+          2 TestPacketSitesProgressCountsRowsPostgres
+          0 TestPacketSitesRaceMaxMergePostgres
+          1 TestPacketSitesReconcilePostgres
+          0 TestPacketSitesTrustLifecyclePostgres
+          2 TestPacketSitesVerifySamplesRowsPostgres
+          3 TestPacketsLatestObserverTiePostgres
+          1 TestPacketSummariesPostgres
+          1 TestPathsPostgres
+          0 TestPgActivityPostgres
+          0 TestPgStatStatementsMigrationGuardedPostgres
+          3 TestPgStatStatementsMigrationNoCreatableSchemaPostgres
+          2 TestPlanRouterClassCUnnamedPostgres
+          1 TestPlanRouterParallelWorkersPostgres
+          0 TestPollingApprovedAuthorityPostgres
+          2 TestPollingAssignmentsOnePollerPostgres
+          0 TestPollingCandidatesEvidencePostgres
+          2 TestPollingCandidatesEvidenceSincePostgres
+          0 TestPollingClaimIntervalConcurrentPostgres
+          2 TestPollingClaimIntervalPostgres
+          1 TestPollingClaimLimitsPostgres
+          1 TestPollingClaimOlderIsIgnoredPostgres
+          3 TestPollingClaimReceivedAtPostgres
+          3 TestPollingClaimReplaceIsSnapshotPostgres
+          2 TestPollingClaimTruncatesTextPostgres
+          0 TestPollingDeleteExpiredAndFlagsPostgres
+          1 TestPollingDropUnplacedClaimsPostgres
+          1 TestPollingElectionConcurrentPostgres
+          1 TestPollingElectionLockPostgres
+          3 TestPollingEvidenceOutranksHealthyStrangerPostgres
+          2 TestPollingEvidenceWithoutSNRPostgres
+          0 TestPollingForeignClaimedIsPerTargetPostgres
+          1 TestPollingForeignClaimsPostgres
+          2 TestPollingForeignClaimTwoRoutesPostgres
+          3 TestPollingForeignReadingNeedsApprovalPostgres
+          3 TestPollingForeignReadingNeverLatestPostgres
+          3 TestPollingForeignRequestedAssignmentPostgres
+          1 TestPollingForeignRequestNeedsAcknowledgementPostgres
+          0 TestPollingLivenessUsesReceiveTimePostgres
+          3 TestPollingLockKeysPostgres
+          2 TestPollingObserverIndexesPostgres
+          2 TestPollingObserverTargetsPostgres
+          1 TestPollingOrphanCleanupWaitsForElectionPostgres
+          0 TestPollingOwnerRowsLatestTsPostgres
+          2 TestPollingOwnerRowsRequestedPostgres
+          0 TestPollingOwnerRowsTrustedLatestPostgres
+          0 TestPollingTargetsAdminPostgres
+          2 TestPollKeyBindingPostgres
+          1 TestPortalStateIsConsumedOncePostgres
+          3 TestPortalUserAppCodeAndDeletePostgres
+          3 TestPortalUsersConcurrentFirstSignInPostgres
+          2 TestPortalUsersPostgres
+          3 TestPreemptionOffersReplacementAtZeroFreeSlotsPostgres
+          2 TestReachSearchUsesTheFirstHopIndexPostgres
+          3 TestReadersAfterIndexDropsPostgres
+          3 TestReadingSensorsPostgres
+          2 TestReadOnlyPoolsRejectWritesPostgres
+          2 TestReconfirmBatchTimeoutKeepsConnectionPostgres
+          3 TestReconfirmCancellationDoesNotPartiallyDeletePostgres
+          0 TestReconfirmCountsOnlyRemainingRowsOnSkipPostgres
+          2 TestReconfirmEndsAtWrapPostgres
+          3 TestReconfirmNeighborsKeepsOnlyUniqueRegionalIdentitiesPostgres
+          2 TestReconfirmPreservesRouteDataPostgres
+          3 TestReconfirmReleasesEarlierBatchPostgres
+          0 TestReconfirmSkipsBusyRoutePostgres
+          2 TestReconfirmSweepMatchesLegacyPostgres
+          1 TestRepeaterReadingConstraintsPostgres
+          0 TestRepeaterReadingDedupPostgres
+          1 TestRepeaterReadingObserverBudgetPostgres
+          2 TestRepeaterReadingOutlivesObserverPostgres
+          2 TestRepeaterReadingRateLimitConcurrentPostgres
+          0 TestRepeaterReadingRateLimitPostgres
+          2 TestRepeaterReadingStoresRequestedPostgres
+          3 TestRepeaterReadingTrustedAtInsertPostgres
+          2 TestRepeaterReadingTrustMigrationBackfillPostgres
+          0 TestRepeaterReadingWaitsForOpenInsertPostgres
+          1 TestRepeaterReadingWithoutTagUsesSampledAtPostgres
+          2 TestRequestedAdminStateAndOfflinePostgres
+          3 TestRequestedAdminStopIsTiedToThePasswordServedPostgres
+          3 TestRequestedClaimArrivesMidElectionPostgres
+          0 TestRequestedCleanupKeepsANewAssignmentPostgres
+          2 TestRequestedInterleavingsKeepInvariantsPostgres
+          0 TestRequestedLocalTargetKeepsBeingLocalPostgres
+          3 TestRequestedOfflineSweepRechecksUnderTheLockPostgres
+          1 TestRequestedOwnersOnAReadOnlyStoreFailsPostgres
+          0 TestRequestedPasswordOnlyGoesToAnObserverApprovedNowPostgres
+          1 TestRequestedPreemptionAndCleanupDoNotDeadlockPostgres
+          2 TestRequestedPreemptionPromotesAStandbyPostgres
+          0 TestRequestedReportsFromAnUnassignedObserverAreIgnoredPostgres
+          1 TestRequestedSeatsGoToOlderRequestsInOrderPostgres
+          3 TestRequestedSeatsTwoTargetRacePostgres
+          0 TestRequestedTargetsEndToEndPostgres
+          1 TestRequestObserversApprovedPostgres
+          3 TestResetAfterDisablePostgres
+          3 TestRollHourSetsWorkMemPostgres
+          3 TestRollupBackfillDuringFirstRollPostgres
+          2 TestRollupCoverageMovesRevisionPostgres
+          3 TestRollupHourPostgres
+          1 TestRollupInterruptedHourPostgres
+          3 TestRollupPartialBoundaryPostgres
+          3 TestRollupPartialHoursPostgres
+          1 TestRollupRegisterEmptyDatabasePostgres
+          1 TestRollupRetentionCyclePostgres
+          0 TestRollupSchemaPostgres
+          3 TestRollupWritesKeyOrderPostgres
+          0 TestRouteEvidenceFollowsPrefixWidthPostgres
+          1 TestRouteEvidenceIndexPostgres
+          2 TestRouteEvidencePostgres
+          3 TestRouteRetentionCutoffsExactPostgres
+          3 TestRouteSearchHopOrderPostgres
+          3 TestRunMigrationsBaselinePostgres
+          0 TestRunMigrationsConcurrentStartPostgres
+          0 TestRunMigrationsHopIndexPrebuiltPostgres
+          2 TestRunMigrationsIndexesValidPostgres
+          0 TestRunMigrationsLockRetryPostgres
+          0 TestRunMigrationsLockRetryRebuildsIndexPostgres
+          1 TestRunMigrationsLockTimeoutPostgres
+          1 TestRunMigrationsPacketsIndexesPrebuiltPostgres
+          3 TestRunMigrationsRefusesPreBaselinePostgres
+          1 TestRunMigrationsSingleConnectionPoolPostgres
+          2 TestScopeStatsPostgres
+          0 TestSearchCrossIATARoutesPostgres
+          2 TestSearchPacketsByHashPrefixPostgres
+          3 TestSequenceUseMixedCaseSchemaPostgres
+          3 TestSequenceUsePostgres
+          1 TestSignalPostgres
+          0 TestSmallTableIndexSetPostgres
+          1 TestSortTieRuns
+          1 TestStaleLoginFailedAfterWorkingPollPostgres
+          0 TestStaleLoginFailedSurvivesReadingCleanupPostgres
+          1 TestStatsNodeTypesSplitPostgres
+          2 TestStatsProbeMatchesTodayPostgres
+          2 TestStatsSeriesPostgres
+          0 TestSupersededEmailVerificationPostgres
+          3 TestSweepPacketSitesFrontsPlanPostgres
+          3 TestTelemetryRequestPollerStatePostgres
+          1 TestTelemetryRequestsLimitRacePostgres
+          0 TestTelemetryRequestsPostgres
+          0 TestTelemetrySinceMatchesCatchAllPostgres
+          1 TestTopAdvertisersSortPostgres
+          0 TestTraceDetailPostgres
+          2 TestTraceSummaryLongestReachedPostgres
+          2 TestTraceSummarySurvivesMissedHearingPostgres
+          2 TestTraceTagPaginationPostgres
+          3 TestTraceTagPaginationTiesPostgres
+          0 TestTraceTagsKeysetMatchesTodayPostgres
+          1 TestTraceWirePathBytesPostgres
+          2 TestUnusedIndexesPostgres
+          0 TestUpsertChannelHashOnlyWriteThroughPostgres
+          0 TestUpsertChannelWriteThroughPostgres
+          0 TestUserActivateAndPeekTokenPostgres
+          2 TestUserAppExchangeAfterAResetBetweenSpendAndIssuePostgres
+          1 TestUserAppExchangeSerialisedWithResetPostgres
+          2 TestUserAppSessionCapSerialisedPostgres
+          2 TestUserAtlasConcurrentWritersPostgres
+          2 TestUserAtlasLegacyPinPostgres
+          2 TestUserAtlasPostgres
+          1 TestUserAtlasReadIsOneSnapshotPostgres
+          1 TestUserChangeEmailAfterAResetPostgres
+          0 TestUserChangePasswordAfterAResetPostgres
+          1 TestUserChangePasswordRefusesAnEndedSessionPostgres
+          2 TestUserCreateAndLookupPostgres
+          2 TestUserDeleteAccountAfterAResetPostgres
+          2 TestUserDeleteAccountKeepsRequestsWhenAResetLandsInTheGapPostgres
+          2 TestUserDeleteCascadePostgres
+          0 TestUserDeleteExpiredAuthPostgres
+          3 TestUserDeleteStaleUnverifiedPostgres
+          0 TestUserDevicesPostgres
+          3 TestUserDuplicatesPostgres
+          3 TestUserEndOldestAppSessionsPostgres
+          2 TestUserLatestTokenPostgres
+          3 TestUserListPostgres
+          3 TestUserLoginSerialisedWithResetPostgres
+          3 TestUserPendingEmailPostgres
+          0 TestUserPendingSignupKeptForSevenDaysPostgres
+          1 TestUserResendRecoversAnExpiredLinkPostgres
+          3 TestUserResetAfterAPasswordChangePostgres
+          2 TestUserResetTokenBoundToItsAddressPostgres
+          2 TestUserSessionEndPostgres
+          1 TestUserSessionLookupPostgres
+          3 TestUserTextClippedPostgres
+          0 TestUserTokenConsumePostgres
+          1 TestUserTokenConsumeRacePostgres
+          3 TestUserTwoResetLinksPostgres
+          0 TestWaitForPreBootWritersPostgres
+          3 TestWithdrawnTargetFreesItsSeatPostgres
+          TESTS
+          python3 - <<'PY'
+          import os, pathlib, re
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          rows = [line.split() for line in (tmp/'manifest').read_text().splitlines()]
+          assert len(rows) == len(set(name for group, name in rows)) == 371
+          assert {g for g, name in rows} == set('0123')
+          assert all(re.fullmatch('Test[a-zA-Z_0-9]+', n) for _, n in rows)
+          names = sorted(n for g,n in rows if g == os.environ['GROUP'])
+          (tmp/'names').write_text(''.join(name + '\n' for name in names))
+          print(len(names), 'selected tests')
+          PY
+      - name: Run and confirm each selected test passed once
+        env:
+          BEACON_TEST_POSTGRES_DSN: postgres://postgres:local-fixture-${{ github.run_id }}@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          set -euo pipefail
+          # The package must use a fresh test database. Do not skip tests or
+          # run one of the selected names again as a separate readiness probe.
+          names="$RUNNER_TEMP/names"
+          go test ./db -timeout 18m -count=1 -v -run "^($(paste -sd '|' "$names"))$" | tee "$RUNNER_TEMP/report"
+          awk '/^--- PASS: Test[A-Za-z0-9_]+ \(/ { print $3 }' "$RUNNER_TEMP/report" | LC_ALL=C sort > "$RUNNER_TEMP/passed"
+          diff -u "$names" "$RUNNER_TEMP/passed"
+          echo "$(wc -l < "$names") test names matched the manifest."
