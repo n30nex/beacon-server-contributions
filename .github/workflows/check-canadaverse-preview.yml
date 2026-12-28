@@ -30,6 +30,7 @@ jobs:
           gh api repos/n30nex/beacon-server-contributions/actions/artifacts/16966821802/zip > web.zip
           echo 'c76577dd8dc1d18b82ea5638a942b1a0b4e77a2271b19ad361a198ddee7c9475  web.zip' | sha256sum --check
           unzip -p web.zip artifact.json > manifest.json
+          unzip -p web.zip web-dist.tar > web-dist.tar
       - name: Verify the entry page and all deployed JS and CSS bytes
         if: ${{ !cancelled() }}
         run: |
@@ -54,6 +55,34 @@ jobs:
           assert set(scripts) <= set(assets) and 2 <= len(assets) <= 64
           entry_match = hashlib.sha256(html).hexdigest() == manifest["assets"]["index.html"]
           print("Index SHA-256 match:", entry_match)
+          import difflib, tarfile, urllib.parse
+          with tarfile.open('web-dist.tar') as tar:
+              original = tar.extractfile('./index.html').read()
+          assert hashlib.sha256(original).hexdigest() == manifest["assets"]["index.html"]
+          source = original.decode()
+          deployed = html.decode()
+          cloudflare = r'<script\b[^>]*\bsrc="https://static\.cloudflareinsights\.com/beacon\.min\.js[^"]*"[^>]*></script>'
+          def safe_summary(label, text):
+              for tag in re.findall(r'<script\b.*?</script>',text,re.S):
+                  src = re.search(r'\bsrc="([^"]+)"', tag)
+                  if src:
+                      parsed = urllib.parse.urlsplit(src[1])
+                      print(label, 'external script:', parsed.hostname or 'self', parsed.path[:80])
+                  else:
+                      print(label, 'inline script', len(tag), 'runtime config:', '__BEACON_CONFIG__' in tag)
+          safe_summary('built', source)
+          safe_summary('served', deployed)
+          print('Differences in HTML, omitting inline content and data values')
+          for ln in difflib.unified_diff(source.splitlines(),deployed.splitlines(),n=0):
+              if ln.startswith(('+','-')):
+                  print(ln[:1], 'length', len(ln)-1, 'tags', re.findall(r'<(/?[A-Za-z0-9_-]+)',ln)[:10])
+          stripped, count = re.subn(cloudflare, '', deployed)
+          normalized = lambda s: re.sub(r'>\s+<', '><', s.strip())
+          print('Cloudflare script count:',count,'equal without that script and tag whitespace:',normalized(stripped)==normalized(source))
+          config = fetch("config.js")
+          print("Config file matches:",hashlib.sha256(config).hexdigest()==manifest['assets'].get('config.js'))
+          print("Other web build files:", sorted(k for k in manifest['assets'] if not k.endswith(('.gz','.br','.js','.css')))[:35])
+          print("Verified file checksums:",json.dumps({k:v for k,v in manifest['assets'].items() if k in assets or k in ('index.html','config.js','favicon.svg')},sort_keys=True))
           failures = []
           for path, expected in sorted(assets.items()):
               if hashlib.sha256(fetch(path)).hexdigest() != expected:
