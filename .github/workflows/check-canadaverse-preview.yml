@@ -82,7 +82,17 @@ jobs:
           config = fetch("config.js")
           print("Config file matches:",hashlib.sha256(config).hexdigest()==manifest['assets'].get('config.js'))
           print("Other web build files:", sorted(k for k in manifest['assets'] if not k.endswith(('.gz','.br','.js','.css')))[:35])
-          print("Verified file checksums:",json.dumps({k:v for k,v in manifest['assets'].items() if k in assets or k in ('index.html','config.js','favicon.svg')},sort_keys=True))
+          expected_files = {k:v for k,v in manifest["assets"].items() if not k.endswith(('.gz','.br'))}
+          assert len(expected_files) < 90 and set(assets).issubset(expected_files)
+          print("Qualified baseline:", json.dumps({'files': expected_files, 'html': hashlib.sha256(normalized(source).encode()).hexdigest(), 'revision': manifest['revision'], 'build': 49726602598},sort_keys=True,separators=(',',':')))
+          assert count <= 1 and normalized(stripped)==normalized(source)
+          assert hashlib.sha256(config).hexdigest()==expected_files['config.js']
+          for path, expected in sorted(expected_files.items()):
+              if path in assets or path in ('config.js','index.html'):
+                  continue
+              assert re.fullmatch(r'[-a-zA-Z_0-9]+\.(?:png|svg|json)', path)
+              assert hashlib.sha256(fetch(path)).hexdigest()==expected, path
+          print('Other original files matched:', len(expected_files) - len(assets) - 1)
           failures = []
           for path, expected in sorted(assets.items()):
               if hashlib.sha256(fetch(path)).hexdigest() != expected:
