@@ -1,4 +1,4 @@
-name: verify Beacon opt-in picture handling
+name: verify Beacon opt-in picture handling alone and with the 13 pending PRs
 on:
   push:
     branches: [codex/beacon-qualification-20261228]
@@ -10,11 +10,15 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [standalone, combined]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: n30nex/beacon-web-contributions
-          ref: 0ee1d761407e1c4a6ceda532c9afecb63034d831
+          ref: e4a8199967ae603411134b1062bb01dbb09929f5
           persist-credentials: false
           fetch-depth: 10
       - uses: actions/setup-node@v4
@@ -22,8 +26,33 @@ jobs:
           node-version: 24
       - name: Confirm the pinned revision and check each change
         run: |
-          test "$(git rev-parse HEAD)" = 0ee1d761407e1c4a6ceda532c9afecb63034d831
+          test "$(git rev-parse HEAD)" = e4a8199967ae603411134b1062bb01dbb09929f5
           git diff --check 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba HEAD
+      - name: Combine the ten audit patches, live region, layout and Vite change
+        if: matrix.scope == 'combined'
+        run: |
+          set -euo pipefail
+          apply_change() {
+            git fetch -q --no-tags --depth=4 "https://github.com/$1.git" "$3"
+            test "$(git rev-parse FETCH_HEAD)" = "$3"
+            git diff --binary "$2" "$3" | git apply --index --3way
+          }
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba c3258cb00a69b58e144730772bf33970f0061b7a # 270
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 45ecb2da493d11872709a9cbaa0c0812b5d6362e # 272
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba b22afbfb73bd860c7808e55e1d9c2e2c09db1eaa # 274
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba c35f75bc8b32eaa2f9b8456a202f0a910376d401 # 276
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba b852b50cbca1db8b03bccfc84209a3781adc847c # 278
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba b118f15f13164949287164a2a72233aa78958d8a # 281
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 62094a6bca736bbc7531f2bb816b1164ddd61827 # 282
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba fccc69558c05f2fbaf96ed06398cf8008262999e # 284
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 8c78eb1a2a901cfe42e09242c35dd0c32f7a3dc6 # 288
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 04988aedbc9c6f101c0536e40b9e58214c0c9288 # 290
+          apply_change ctrlaltjosh/beacon-web f82c5c47e74e9885dfb9959a04f01df5ff4e8ba6 b7845190b1748053ae0c3e5c9b1784dcff4bdcca # 268
+          apply_change Bjorkan/beacon-web 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 8714489a790f2918b52231a8ab370e2250634b98 # 286
+          apply_change MeshCore-Beacon/beacon-web 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 23da259a85e13d1b8608518f320b7583608b3196 # 285
+          apply_change n30nex/beacon-web-contributions 3e36c23543b1aec4fa586fdbe6c77f0cca0feaba 6a1cf12f7e99f0eba493e835138943c3306c41fb # handshake
+          git diff --cached --check
+          git write-tree
       - id: install
         run: npm ci
       - name: Verify pictures, plain text and interaction
@@ -32,4 +61,102 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: cmp public/mcoimg-licenses.txt dist/mcoimg-licenses.txt
       - run: npm run lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - name: Check real canvas pixels and controls in desktop and touch Chrome
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.scope == 'combined' }}
+        run: |
+          set -euo pipefail
+          export CHROME=$(command -v google-chrome)
+          npm install --prefix "$RUNNER_TEMP/runner" --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.56.1
+          cat > pictures.html <<'HTML'
+          <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+          <body><div id="root"></div><script type="module" src="./check-pictures.jsx"></script></body></html>
+          HTML
+          cat > check-pictures.jsx <<'JS'
+          import { createRoot } from "react-dom/client";
+          import { ready } from "./src/i18n";
+          import "./src/index.css";
+          import { PictureText } from "./src/components/PictureText";
+          import { coffee3, coffee4 } from "./tests/fixtures/mcoimg";
+          
+          await ready;
+          const examples = [coffee3, coffee4, "im4:uWkW/C[h!GitSXy+A+cA", "im3:1n1(VLCA"];
+          createRoot(document.getElementById("root")).render(
+            <main style={{ height: "100dvh", overflow: "auto", padding: "12px" }}>
+              {examples.map((text, idx) =>
+                <div data-example={idx} className="text-xs break-all my-2" key={text}>
+                  <PictureText text={text} detail>{text}</PictureText>
+                </div>)}
+            </main>,
+          );
+          JS
+          node --input-type=module <<'JS'
+          import { build } from 'vite';
+          import { resolve } from 'node:path';
+          await build({build: {outDir: 'dist-check', rolldownOptions: {input: resolve('pictures.html')}}});
+          JS
+          python3 -m http.server --bind 127.0.0.1 --directory dist-check 4123 > "$RUNNER_TEMP/http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          cat > "$RUNNER_TEMP/runner/verify.cjs" <<'JS'
+          const assert = require('node:assert/strict');
+          const { chromium } = require('playwright-core');
+          const reference = ["0000000010000000","0000010100010000","0000100010100000","0000010100010000","0000000000000000","0022222222222000","0022222222222000","0023333333332220","0023033333332020","0023033333332020","0023033333332020","0023333333332220","0023333333332000","0002222222220000","0111111111111110","0000000000000000"].join('').split('').map(i=>[16777215,9276813,0,16655360][Number(i)]);
+          async function check(browser, width) {
+            const page = await browser.newPage({viewport: {width, height: 810}, hasTouch: width < 500});
+            page.setDefaultTimeout(8000);
+            const errors = [], blocked = [];
+            page.on('pageerror', e => errors.push(e.message));
+            await page.route('**/*', route => {
+              const url = new URL(route.request().url());
+              if (url.origin === 'http://127.0.0.1:4123' && !url.search
+                  && (url.pathname === '/pictures.html' || /^\/assets\/[A-Za-z0-9_.-]+\.(js|css)$/.test(url.pathname))) return route.continue();
+              blocked.push(url.pathname);
+              return route.abort();
+            });
+            await page.goto('http://127.0.0.1:4123/pictures.html');
+            const examples = page.locator('[data-example]');
+            const first = examples.nth(0);
+            await first.getByRole('button', {name:/View image/}).waitFor();
+            assert.equal(await page.locator('canvas').count(), 0);
+            const activate = locator => width < 500 ? locator.tap() : locator.click();
+            for (let i = 0; i < 2; i++) {
+              const row = examples.nth(i);
+              await activate(row.getByRole('button', {name:/View image/}));
+              const drawing = await row.getByRole('img').evaluate(c => {
+                const context = c.getContext('2d');
+                const bytes = context.getImageData(0,0,c.width,c.height).data;
+                const pixels = [];
+                for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+                  const k = (Math.floor((y+0.5)*c.height/16)*c.width + Math.floor((x+0.5)*c.width/16))*4;
+                  pixels.push(bytes[k+3]===255 ? (bytes[k]<<16) + (bytes[k+1]<<8) + bytes[k+2] : -1);
+                }
+                return {pixels, display: c.clientWidth, smoothing:getComputedStyle(c).imageRendering};
+              });
+              assert.deepEqual(drawing.pixels, reference);
+              assert.equal(drawing.display, 256);
+              assert.equal(drawing.smoothing, 'pixelated');
+              await activate(row.getByRole('button', {name:/Hide image/}));
+              await activate(row.getByRole('button', {name:'Show raw'}));
+              assert.match(await row.locator('code').innerText(), i ? /^im4:/ : /^im3:/);
+              await activate(row.getByRole('button', {name:'Hide raw'}));
+            }
+            const caption = examples.nth(2);
+            await activate(caption.getByRole('button', {name:/View image/}));
+            assert.equal(await caption.locator('bdi').innerText(), 'Hello mesh');
+            assert.equal(await examples.nth(3).innerText(), 'im3:1n1(VLCA');
+            assert.ok(await page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth));
+            assert.deepEqual(blocked, []);
+            assert.deepEqual(errors, []);
+            console.log(width, 'px: both 256-cell reference grids matched, consent and raw controls, caption, fallback and local assets passed');
+            await page.close();
+          }
+          (async () => {
+            const browser = await chromium.launch({executablePath:process.env.CHROME,headless:true});
+            try { for (const width of [360,1280]) await check(browser,width); }
+            finally { await browser.close(); }
+          })().catch(err => {console.error(err); process.exitCode=1;});
+          JS
+          node "$RUNNER_TEMP/runner/verify.cjs"
+      - run: npm test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
